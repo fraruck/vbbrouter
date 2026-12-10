@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kontrolltour-Planer</title>
+<meta name="claude:search" content="Routenplaner für Kontrolltouren im Regionalverkehr Berlin-Brandenburg auf Basis der VBB-Fahrplandaten. Man gibt Dienstzeit, Start, Ende, Zwischenhalte und Linienbedarf ein und bekommt bewertete Tourvorschläge mit Punkten. Mobile Web-App mit Tabs für Tour, Linien, Regeln und Ergebnis.">
+<meta name="theme-color" content="#1d3557">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Kontrolltour-Planer</h1>
+  <div id="dataInfo" class="muted">Fahrplandaten werden geladen …</div>
+</header>
+
+<nav class="tabs">
+  <button data-tab="tour" class="active">Tour</button>
+  <button data-tab="lines">Linien &amp; Bedarf</button>
+  <button data-tab="rules">Regeln</button>
+  <button data-tab="results">Ergebnis</button>
+</nav>
+
+<main>
+  <!-- TOUR -->
+  <section id="tab-tour" class="tab active">
+    <div class="card">
+      <label>Datum <input type="date" id="date"></label>
+      <div class="row">
+        <label>Dienstbeginn <input type="time" id="startTime" value="06:00"></label>
+        <label>Dienstende <input type="time" id="endTime" value="14:00"></label>
+      </div>
+      <label>Start <input id="start" list="stationList" placeholder="z. B. Cottbus, Hauptbahnhof" autocomplete="off"></label>
+      <label>Ende <input id="end" list="stationList" placeholder="leer = wie Start" autocomplete="off"></label>
+      <div id="vias"></div>
+      <button class="secondary" id="addVia" type="button">+ Zwischenhalt / Pause</button>
+    </div>
+    <div id="formMsg" class="muted" role="alert"></div>
+    <button class="primary big" id="planBtn" disabled>Touren berechnen</button>
+  </section>
+
+  <!-- LINIEN -->
+  <section id="tab-lines" class="tab">
+    <div class="card">
+      <h2>Bedarfsliste importieren</h2>
+      <p class="muted">Liste vom Diensttablet kopieren und hier einfügen (Spalten: Linie, Monatssoll, Anzahl Fahrten, Bedarf). Oder eine CSV-Datei wählen.</p>
+      <textarea id="needPaste" rows="5" placeholder="Linie	Monatssoll	Anzahl Fahrten	Bedarf&#10;RE1	51,000	32	19&#10;…"></textarea>
+      <div class="row">
+        <button class="primary" id="importNeeds" type="button">Übernehmen</button>
+        <label class="file secondary">CSV-Datei … <input type="file" id="needFile" accept=".csv,.txt,.tsv"></label>
+      </div>
+      <div id="importMsg" class="muted"></div>
+    </div>
+    <div class="card">
+      <h2>Linien</h2>
+      <p class="muted">★ = Wunschlinie (+50 % Punkte), ⛔ = nicht fahren, Min. = Mindestmitfahrzeit in Minuten.</p>
+      <input id="lineFilter" placeholder="Linie suchen …">
+      <table class="lines">
+        <thead><tr><th>Linie</th><th>Bedarf</th><th>★</th><th>⛔</th><th>Min.</th></tr></thead>
+        <tbody id="lineRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- REGELN -->
+  <section id="tab-rules" class="tab">
+    <div class="card">
+      <h2>Fahrten</h2>
+      <div class="row">
+        <label>Ideale Fahrzeit (Min.) <input type="number" id="target" value="20" min="5" max="90"></label>
+        <label>Kürzeste Kontrollfahrt <input type="number" id="rideMin" value="10" min="1" max="90"></label>
+        <label>Längste Kontrollfahrt <input type="number" id="rideMax" value="40" min="5" max="120"></label>
+      </div>
+      <div class="row">
+        <label>Umstiegszeit mind. <input type="number" id="minTransfer" value="3" min="0" max="30"></label>
+        <label>Wartezeit max. <input type="number" id="maxWait" value="20" min="1" max="90"></label>
+        <label>Fahrten je Linie max. <input type="number" id="maxPerLine" value="" min="1" placeholder="egal"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="allowS" checked> S-Bahn als Verbindungsfahrt erlauben (gibt keine Punkte)</label>
+    </div>
+    <div class="card">
+      <h2>Punkte</h2>
+      <p class="muted">So wird gerechnet: Jede Kontrollfahrt im Zug bringt 10 bis 50 Punkte, je nach offenem Bedarf der Linie (jede Fahrt senkt den Bedarf um 1). SEV-Busse bekommen einen festen Bonus. Weicht die Fahrzeit von der idealen ab, gibt es pro Minute 3 % weniger. Wartezeit und Verbindungsfahrten ohne Kontrolle kosten Punkte.</p>
+      <div class="row">
+        <label>Abzug pro Wartemin. <input type="number" id="waitPenalty" value="0.5" step="0.1" min="0"></label>
+        <label>Abzug pro Min. Verbindungsfahrt <input type="number" id="transportPenalty" value="0.3" step="0.1" min="0"></label>
+        <label>Punkte bei Bedarf 0 / negativ / nicht in Liste <input type="number" id="surplusPoints" value="0" step="1" min="0"></label>
+        <label>SEV-Bonus pro Fahrt <input type="number" id="sevPoints" value="" min="0" step="1" placeholder="automatisch"></label>
+      </div>
+      <p class="muted">SEV-Fahrten zählen getrennt vom Zug-Bedarf und bekommen einen festen Bonus. „automatisch“ = so viel wie ein Zug mit mittlerem Bedarf aus deiner Liste<span id="sevAutoInfo"></span>.</p>
+    </div>
+  </section>
+
+  <!-- ERGEBNIS -->
+  <section id="tab-results" class="tab">
+    <div id="results"><p class="muted">Noch nichts berechnet.</p></div>
+  </section>
+</main>
+
+<datalist id="stationList"></datalist>
+<script src="app.js"></script>
+</body>
+</html>

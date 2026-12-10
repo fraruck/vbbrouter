@@ -1,0 +1,48 @@
+name: Fahrplandaten aktualisieren und veröffentlichen
+
+on:
+  schedule:
+    - cron: '15 2 * * *'   # täglich ca. 3:15 Uhr deutscher Zeit
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: VBB-GTFS herunterladen
+        run: |
+          mkdir -p /tmp/gtfs
+          curl -fsSL --retry 3 -o /tmp/gtfs/vbb.zip https://www.vbb.de/vbbgtfs
+          unzip -q -o /tmp/gtfs/vbb.zip -d /tmp/gtfs/data
+      - name: Daten für die App bauen
+        run: |
+          mkdir -p app/data
+          python3 scripts/build_data.py /tmp/gtfs/data app/data/data.json 45
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,20 @@
+# Kontrolltour-Planer
+
+Web-App (läuft am Handy und PC) zum Planen von Kontrolltouren im VBB-Regionalverkehr inkl. SEV.
+
+- `app/` – die App (HTML/JS, keine Installation nötig). Rechnet komplett im Browser, die Bedarfsliste bleibt auf dem Gerät.
+- `scripts/build_data.py` – holt aus dem VBB-GTFS nur RE/RB/FEX, SEV und S-Bahn und baut `app/data/data.json` (~0,2 MB gepackt).
+- `.github/workflows/update.yml` – lädt jede Nacht die aktuellen VBB-Daten und veröffentlicht die App auf GitHub Pages.
+
+## Lokal testen
+```
+curl -L -o vbb.zip https://www.vbb.de/vbbgtfs && unzip vbb.zip -d gtfs
+python3 scripts/build_data.py gtfs app/data/data.json
+cd app && python3 -m http.server 8000
+```
+
+## Punkte
+Kontrollfahrt = 10 bis 50 Punkte je nach offenem Bedarf (jede Fahrt auf der Linie senkt den Bedarf um 1),
+SEV-Busse zählen getrennt und bekommen einen festen Bonus (automatisch = Punkte eines Zugs mit mittlerem Bedarf). ×1,5 für Wunschlinien, −3 % pro Minute Abweichung von der idealen Fahrzeit (min. 30 %).
+Linien mit Bedarf ≤ 0 oder ohne Eintrag in der Liste geben 0 Punkte. Abzüge: Wartezeit (0,5 P/Min.) und Verbindungsfahrten ohne Kontrolle, z. B. S-Bahn (0,3 P/Min.).
+Datenquelle: VBB Verkehrsverbund Berlin-Brandenburg GmbH, GTFS (CC BY 4.0).
