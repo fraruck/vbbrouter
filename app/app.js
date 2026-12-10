@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const STORE = 'kontrolltour-v1';
 let hids = [], outside = [], stations = [], stationIdx = new Map(), lineInfo = [], meta = null;
 let state = load();
-const worker = new Worker('worker.js?v=6');
+const worker = new Worker('worker.js?v=7');
 
 function load() {
   try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; }
@@ -306,7 +306,7 @@ function renderResults(r, keep) {
         const p = l.points;
         rows += `<div class="leg ${l.control ? '' : 'transport'} ${l.done ? 'done' : ''}"><div class="time">${fmt(l.dep)}–${fmt(l.arr)}</div>
           <div><span class="badge ${l.mode}">${l.mode === 'SEV' ? 'SEV ' : ''}${esc(l.lineName)}</span></div>
-          <div class="route">${esc(stations[l.from])} → ${esc(stations[l.to])}${outside[l.to] ? ' <span class="out">außerhalb VBB</span>' : ''}${liveBadge(l)}
+          <div class="route">${esc(stations[l.from])} → ${esc(stations[l.to])}${outside[l.to] ? ' <span class="out">außerhalb VBB</span>' : ''}${needBadge(l)}${liveBadge(l)}
           <small>${l.arr - l.dep} Min. · ${l.stops - 1} Zwischenhalte${l.mode === 'SEV' ? ' · SEV-Bus' : ''}${l.control ? '' : (l.sameBlock ? ' · Zug schon kontrolliert (gleicher Umlauf)' : ' · Verbindungsfahrt')}${l.short ? ' · Zug ' + esc(l.short) : ''} · Ri. ${esc(l.headsign || '')}</small></div>
           <div class="p ${p < 0 ? 'neg' : ''}">${p > 0 ? '+' : ''}${p}</div></div>`;
         if (!l.done) rows += `<div class="missed"><button type="button" data-replan="${n},${li}">Verpasst? Ab hier neu planen</button></div>`;
@@ -317,7 +317,7 @@ function renderResults(r, keep) {
     return `<details class="tour" ${(keep ? openSet.has(n) : n === 0) ? 'open' : ''}><summary>
       <div class="head"><div><b>Vorschlag ${n + 1}</b> · ${fmt(t.start)}–${fmt(t.end)}</div><div class="pts">${t.score} P</div></div>
       <div class="muted">${t.controlCount} Kontrollfahrten · ${t.controlMinutes} Min. kontrolliert · Ø ${Math.round(t.controlMinutes / Math.max(1, t.controlCount))} Min.</div>
-      <div class="chips">${chips}</div></summary>${rows}
+      <div class="chips">${chips}</div>${legSummary(t)}</summary>${rows}
       <div class="apply"><button type="button" class="secondary" data-live="${n}">Live-Verspätungen laden</button><div class="muted" data-livestatus="${n}"></div></div>
       <div class="apply"><button type="button" class="secondary" data-apply="${n}">✓ Diese Tour gefahren: Bedarf abziehen</button></div></details>`;
   }).join('');
@@ -457,6 +457,20 @@ async function loadLive(n) {
   if (b2) b2.textContent = fail && !ok ? 'Live-Daten gerade nicht erreichbar. Es gelten die Fahrplanzeiten.' : `Live-Stand ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · aktualisiert automatisch`;
   clearInterval(liveTimer);
   liveTimer = setInterval(() => { if (document.visibilityState === 'visible' && liveTour === n) loadLive(n); }, 120000);
+}
+function legSummary(t) {
+  const c = t.legs.filter(l => l.control && !l.done);
+  const h = c.filter(l => l.high).length, n = c.filter(l => !l.high && l.mode !== 'SEV' && l.needLeft > 0).length, sv = c.filter(l => l.mode === 'SEV').length, z = c.length - h - n - sv;
+  const parts = [];
+  if (h) parts.push(`🔥 ${h}× hoher Bedarf`); if (n) parts.push(`✓ ${n}× Bedarf`); if (sv) parts.push(`🚌 ${sv}× SEV`); if (z) parts.push(`○ ${z}× ohne Bedarf`);
+  return parts.length ? `<div class="muted legsum">${parts.join(' · ')}</div>` : '';
+}
+function needBadge(l) {
+  if (!l.control) return '';
+  if (l.mode === 'SEV') return ' <span class="nb sev" title="SEV-Bonus">🚌 SEV-Bonus</span>';
+  if (l.high) return ` <span class="nb high" title="Hoher Bedarf, Bonus">🔥 Hoher Bedarf (${l.needLeft})</span>`;
+  if (l.needLeft != null && l.needLeft > 0) return ` <span class="nb need" title="Linie mit Bedarf">✓ Bedarf (${l.needLeft})</span>`;
+  return ' <span class="nb none" title="Kein Bedarf, keine Bedarfspunkte">○ kein Bedarf</span>';
 }
 function liveBadge(l) {
   const v = l.live; if (!v) return '';

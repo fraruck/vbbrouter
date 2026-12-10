@@ -74,3 +74,6 @@ table.lines td input[type=number] { width: 56px; padding: 5px; margin: 0; }
 .lv.ok { background: #d8f3dc; color: #1b4332; } .lv.warn { background: #fff3bf; color: #7a5b00; } .lv.bad { background: #fde2e4; color: #9d0208; } .lv.grey { background: var(--bg); color: var(--muted); font-weight: 400; }
 .warnrow { background: #fde2e4; color: #9d0208; padding: 6px 14px; font-size: .85rem; font-weight: 600; }
 .warncard { background: #fde2e4; color: #9d0208; border-color: #f4a3a8; padding: 10px 12px; border-radius: 8px; font-size: .92rem; } .warncard button { margin-top: 8px; display: block; }
+.nb { font-size: .72rem; border-radius: 4px; padding: 1px 5px; white-space: nowrap; font-weight: 600; }
+.nb.high { background: #ffe8cc; color: #a33b00; } .nb.need { background: #d8f3dc; color: #1b4332; } .nb.sev { background: #ede0fb; color: #5a189a; } .nb.none { background: var(--bg); color: var(--muted); font-weight: 400; }
+.legsum { margin-top: 6px; }

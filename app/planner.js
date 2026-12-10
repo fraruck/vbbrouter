@@ -361,7 +361,12 @@
             const ridden = new Set(l.ridden); ridden.add(a.key);
             if (control && blocks) ridden.add('b' + blocks.get(a.key));
             const leg = makeLeg(a, i, j);
-            leg.control = control; leg.sameBlock = !!blockSeen; leg.points = Math.round(pts * 10) / 10; leg.wait = waitMin; leg.mode = mode; leg.lineName = ln;
+            leg.control = control; leg.sameBlock = !!blockSeen;
+            if (control && mode !== 'SEV') {
+              const n0 = (opt.needs || {})[ln];
+              leg.needLeft = n0 == null ? null : n0 - (l.counts[ck] || 0); // offener Bedarf vor dieser Fahrt
+              leg.high = opt.pointMode === 'high' && leg.needLeft != null && leg.needLeft >= (opt.highThreshold ?? 7);
+            } leg.points = Math.round(pts * 10) / 10; leg.wait = waitMin; leg.mode = mode; leg.lineName = ln;
             push({ st, time, score: l.score + pts, mask, parent: l, leg, counts, ready, ridden });
           }
         }
