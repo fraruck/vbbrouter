@@ -219,12 +219,42 @@ $('#planBtn').onclick = () => {
     $('#results').innerHTML = '<div class="spinner">Berechne Touren …</div>';
     showTab('results');
     lastNoNeeds = !Object.values(needs).some(v => v > 0);
+    lastOpt = opt; replanPrefix = [];
     worker.postMessage({ type: 'plan', opt });
   } catch (err) { $('#formMsg').textContent = err.message; }
 };
 
-let lastNoNeeds = false;
+let lastNoNeeds = false, lastOpt = null, replanPrefix = [], replanInfo = '';
+// Neu planen, z. B. wenn ein Umstieg nicht geklappt hat: ab Bahnhof der verpassten Fahrt
+function replan(tourIdx, legIdx) {
+  const t = shownTours[tourIdx]; if (!t || !lastOpt) return;
+  const leg = t.legs[legIdx];
+  const prefix = t.legs.slice(0, legIdx);
+  const now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  let time = leg.dep + 1;
+  if (today === lastOpt.date) { const n = now.getHours() * 60 + now.getMinutes(); if (n > time && n < time + 600) time = n; }
+  else if (lastOpt.date < today) { const n = now.getHours() * 60 + now.getMinutes() + 1440; if (n > time) time = n; }
+  const counts = {}, doneKeys = [];
+  for (const l of prefix) if (l.control) { const ck = l.mode === 'SEV' ? 'SEV ' + l.lineName : l.lineName; counts[ck] = (counts[ck] || 0) + 1; doneKeys.push(l.key); }
+  const visited = new Set(prefix.map(l => l.to));
+  const opt = Object.assign({}, lastOpt, {
+    start: leg.from, startTime: time, windowStart: lastOpt.windowStart ?? lastOpt.startTime,
+    initialCounts: counts, doneKeys, vias: lastOpt.vias.filter(v => !visited.has(v.station)), startWait: 120,
+  });
+  replanPrefix = prefix;
+  replanInfo = `Neu geplant ab ${stations[leg.from]} um ${fmt(time)}. Grau = schon gefahren.`;
+  $('#results').innerHTML = '<div class="spinner">Plane neu …</div>';
+  window.scrollTo(0, 0);
+  worker.postMessage({ type: 'plan', opt });
+}
 function renderResults(r) {
+  if (replanPrefix.length) r.tours = r.tours.map(t => {
+    const legs = replanPrefix.map(l => Object.assign({}, l, { done: true })).concat(t.legs);
+    const ctrl = legs.filter(l => l.control);
+    return Object.assign({}, t, { legs, start: legs[0].dep,
+      score: Math.round(t.score + replanPrefix.reduce((a, l) => a + (l.points || 0), 0)),
+      controlCount: ctrl.length, controlMinutes: ctrl.reduce((a, l) => a + l.arr - l.dep, 0) });
+  });
   shownTours = r.tours;
   if (r.sevBase != null) $('#sevAutoInfo').textContent = ` (aktuell ${r.sevBase} Punkte)`;
   if (!r.tours.length) {
@@ -233,21 +263,22 @@ function renderResults(r) {
   }
   const html = r.tours.map((t, n) => {
     let rows = '', prevArr = null;
-    for (const l of t.legs) {
+    t.legs.forEach((l, li) => {
       if (prevArr != null && l.dep - prevArr > 0) rows += `<div class="wait">${l.dep - prevArr} Min. Aufenthalt in ${esc(stations[l.from])}</div>`;
       if (l.walk) {
         rows += `<div class="leg transport"><div class="time">${fmt(l.dep)}–${fmt(l.arr)}</div><div><span class="badge walk">Fuß</span></div>
           <div class="route">${esc(stations[l.from])} → ${esc(stations[l.to])}<small>${l.min} Min. Fußweg</small></div><div class="p neg"></div></div>`;
       } else {
         const p = l.points;
-        rows += `<div class="leg ${l.control ? '' : 'transport'}"><div class="time">${fmt(l.dep)}–${fmt(l.arr)}</div>
+        rows += `<div class="leg ${l.control ? '' : 'transport'} ${l.done ? 'done' : ''}"><div class="time">${fmt(l.dep)}–${fmt(l.arr)}</div>
           <div><span class="badge ${l.mode}">${l.mode === 'SEV' ? 'SEV ' : ''}${esc(l.lineName)}</span></div>
           <div class="route">${esc(stations[l.from])} → ${esc(stations[l.to])}${outside[l.to] ? ' <span class="out">außerhalb VBB</span>' : ''}
           <small>${l.arr - l.dep} Min. · ${l.stops - 1} Zwischenhalte${l.mode === 'SEV' ? ' · SEV-Bus' : ''}${l.control ? '' : (l.sameBlock ? ' · Zug schon kontrolliert (gleicher Umlauf)' : ' · Verbindungsfahrt')}${l.short ? ' · Zug ' + esc(l.short) : ''} · Ri. ${esc(l.headsign || '')}</small></div>
           <div class="p ${p < 0 ? 'neg' : ''}">${p > 0 ? '+' : ''}${p}</div></div>`;
+        if (!l.done) rows += `<div class="missed"><button type="button" data-replan="${n},${li}">Verpasst? Ab hier neu planen</button></div>`;
       }
       prevArr = l.arr;
-    }
+    });
     const chips = [...new Set(t.legs.filter(l => l.control).map(l => l.mode + '|' + l.lineName))].map(k => { const [m, n] = k.split('|'); return `<span class="badge ${m}">${m === 'SEV' ? 'SEV ' : ''}${esc(n)}</span>`; }).join('');
     return `<details class="tour" ${n === 0 ? 'open' : ''}><summary>
       <div class="head"><div><b>Vorschlag ${n + 1}</b> · ${fmt(t.start)}–${fmt(t.end)}</div><div class="pts">${t.score} P</div></div>
@@ -256,7 +287,8 @@ function renderResults(r) {
       <div class="apply"><button type="button" class="secondary" data-apply="${n}">✓ Diese Tour gefahren: Bedarf abziehen</button></div></details>`;
   }).join('');
   const hint = lastNoNeeds ? '<div class="card"><b>Hinweis:</b> Es ist noch keine Bedarfsliste importiert. Ohne Bedarf gibt es keine Punkte, deshalb sind die Touren kurz. Bitte unter „Linien &amp; Bedarf“ die Liste einfügen.</div>' : '';
-  $('#results').innerHTML = hint + html + `<p class="muted">${esc(r.info || '')}</p>`;
+  const rp = replanPrefix.length ? `<div class="card banner">${esc(replanInfo)}</div>` : '';
+  $('#results').innerHTML = rp + hint + html + `<p class="muted">${esc(r.info || '')}</p>`;
 }
 
 // ---------- Übertragen auf anderes Gerät ----------
@@ -329,6 +361,7 @@ function undoApply() {
 }
 $('#results').addEventListener('click', e => {
   const b = e.target.closest('[data-apply]'); if (b) applyTour(+b.dataset.apply);
+  const rb = e.target.closest('[data-replan]'); if (rb) { const [ti, li] = rb.dataset.replan.split(',').map(Number); replan(ti, li); }
 });
 let toastTimer;
 function toast(msg, undo) {

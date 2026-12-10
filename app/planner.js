@@ -222,7 +222,7 @@
     const lineMode = i => net.lines[i][1];
     const excluded = new Set(opt.excluded || []);
     const lineOk = i => !excluded.has(lineName(i)) && (lineMode(i) !== 'S' || opt.allowS !== false);
-    const act = activeTrips(net, opt.date, opt.startTime - 5, endTime + 5, lineOk);
+    const act = activeTrips(net, opt.date, Math.min(opt.windowStart ?? opt.startTime, opt.startTime) - 5, endTime + 5, lineOk);
     if (!act.length) return { tours: [], info: 'Keine Fahrten an diesem Tag gefunden.' };
 
     const transfer = opt.minTransfer ?? 3;
@@ -290,7 +290,10 @@
       return true;
     }
 
-    const startLabel = { st: opt.start, time: opt.startTime, score: 0, mask: 0, parent: null, leg: null, counts: {}, ready: true, ridden: new Set() };
+    // Bei Neuplanung: schon gefahrene Kontrollfahrten zählen weiter (Bedarf, Umläufe)
+    const ridden0 = new Set();
+    if (blocks) for (const k of opt.doneKeys || []) if (blocks.has(k)) ridden0.add('b' + blocks.get(k));
+    const startLabel = { st: opt.start, time: opt.startTime, score: 0, mask: 0, parent: null, leg: null, counts: Object.assign({}, opt.initialCounts || {}), ready: true, ridden: ridden0 };
     // Startpunkt nicht in die Vergleichsliste: sonst „schlägt“ er jede Rückkehr zum Start mit wenig Punkten
     buckets.set(Math.floor(startLabel.time), [startLabel]);
     const finals = [];
@@ -326,7 +329,7 @@
           const banned = opt._banned && opt._banned.has(a.key);
           const t = a.t, ln = lineName(t.line), mode = lineMode(t.line);
           const ck = mode === 'SEV' ? 'SEV ' + ln : ln; // SEV zählt getrennt vom Zug
-          const waitMin = l === startLabel ? 0 : td - l.time;
+          const waitMin = td - l.time; // auch Warten zu Dienstbeginn zählt
           const minR = Math.max(minRide[ln] ?? 0, rideMin);
           for (let j = i + 1; j < t.stations.length; j++) {
             const ta = t.arr[j] + a.off;
