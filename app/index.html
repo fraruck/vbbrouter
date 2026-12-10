@@ -33,8 +33,8 @@
         <label>Dienstbeginn <input type="time" id="startTime" value="06:00"></label>
         <label>Dienstende <input type="time" id="endTime" value="14:00"></label>
       </div>
-      <label>Start <input id="start" list="stationList" placeholder="z. B. Cottbus, Hauptbahnhof" autocomplete="off"></label>
-      <label>Ende <input id="end" list="stationList" placeholder="leer = wie Start" autocomplete="off"></label>
+      <label>Start <input id="start" class="station" placeholder="z. B. Cottbus, Hauptbahnhof" autocomplete="off"></label>
+      <label>Ende <input id="end" class="station" placeholder="leer = wie Start" autocomplete="off"></label>
       <div id="vias"></div>
       <button class="secondary" id="addVia" type="button">+ Zwischenhalt / Pause</button>
     </div>
@@ -100,7 +100,7 @@
   </section>
 </main>
 
-<datalist id="stationList"></datalist>
+<div id="suggest" class="suggest" hidden></div>
 <script src="app.js"></script>
 </body>
 </html>

@@ -35,7 +35,7 @@ function renderVias() {
   const box = $('#vias'); box.innerHTML = '';
   state.vias.forEach((v, i) => {
     const d = document.createElement('div'); d.className = 'via';
-    d.innerHTML = `<label>Zwischenhalt ${i + 1}<input list="stationList" value="${esc(v.name || '')}" autocomplete="off"></label>
+    d.innerHTML = `<label>Zwischenhalt ${i + 1}<input class="station" value="${esc(v.name || '')}" autocomplete="off"></label>
       <label class="small">Pause Min.<input type="number" min="0" value="${v.pause || 0}"></label>
       <label class="small">spät. bis<input type="time" value="${v.latest || ''}"></label>
       <button type="button" class="secondary" title="entfernen">✕</button>`;
@@ -109,7 +109,7 @@ worker.onmessage = e => {
   if (m.type === 'ready') {
     meta = m; stations = m.stations;
     stations.forEach((n, i) => { if (!stationIdx.has(n)) stationIdx.set(n, i); });
-    $('#stationList').innerHTML = [...stationIdx.keys()].sort((a, b) => a.localeCompare(b, 'de')).map(n => `<option value="${esc(n)}">`).join('');
+    sortedNames = [...stationIdx.keys()].sort((a, b) => a.localeCompare(b, 'de'));
     const names = new Map();
     m.lines.forEach(([n, mode]) => { if (mode === 'S') return; const x = names.get(n) || []; x.push(mode); names.set(n, x); });
     lineInfo = [...names].map(([name, modes]) => ({ name, modes }))
@@ -128,11 +128,49 @@ worker.onmessage = e => {
 };
 worker.postMessage({ type: 'init', url: 'data/data.json' });
 
+// ---------- Haltestellen-Suche (eigene Vorschlagsliste, klappt auch am Handy) ----------
+let sortedNames = [];
+const norm = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const normCache = new Map();
+function matches(q) {
+  const words = norm(q).split(' ').filter(Boolean);
+  if (!words.length) return [];
+  const res = [];
+  for (const n of sortedNames) {
+    let k = normCache.get(n); if (!k) { k = norm(n); normCache.set(n, k); }
+    if (words.every(w => k.includes(w))) res.push([n, k.startsWith(words[0]) ? 0 : (k.includes(' ' + words[0]) ? 1 : 2)]);
+  }
+  return res.sort((a, b) => a[1] - b[1] || a[0].length - b[0].length || a[0].localeCompare(b[0], 'de')).map(x => x[0]);
+}
+const sug = $('#suggest');
+let sugFor = null;
+function showSuggest(input) {
+  const list = matches(input.value).slice(0, 12);
+  if (!list.length || (list.length === 1 && list[0] === input.value)) { sug.hidden = true; return; }
+  sugFor = input;
+  sug.innerHTML = list.map(n => `<button type="button">${esc(n)}</button>`).join('');
+  const r = input.getBoundingClientRect();
+  sug.style.left = (r.left + window.scrollX) + 'px';
+  sug.style.top = (r.bottom + window.scrollY + 2) + 'px';
+  sug.style.width = r.width + 'px';
+  sug.hidden = false;
+}
+document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('station')) showSuggest(e.target); });
+document.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('station') && e.target.value) showSuggest(e.target); });
+sug.addEventListener('pointerdown', e => e.preventDefault());
+sug.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !sugFor) return;
+  sugFor.value = b.textContent; sugFor.dispatchEvent(new Event('change', { bubbles: true }));
+  sug.hidden = true;
+});
+document.addEventListener('focusout', e => { if (e.target === sugFor) setTimeout(() => { sug.hidden = true; }, 150); });
+
 // ---------- Planen ----------
 const hm = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 const fmt = m => `${String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(((m % 60) + 60) % 60).padStart(2, '0')}`;
 function st(name, label) {
-  const i = stationIdx.get((name || '').trim());
+  let i = stationIdx.get((name || '').trim());
+  if (i === undefined && name && name.trim()) { const m = matches(name); if (m.length) i = stationIdx.get(m[0]); }
   if (i === undefined) throw new Error(`${label} „${name || ''}“ nicht gefunden. Bitte aus der Vorschlagsliste wählen.`);
   return i;
 }
@@ -164,10 +202,12 @@ $('#planBtn').onclick = () => {
     };
     $('#results').innerHTML = '<div class="spinner">Berechne Touren …</div>';
     showTab('results');
+    lastNoNeeds = !Object.values(needs).some(v => v > 0);
     worker.postMessage({ type: 'plan', opt });
   } catch (err) { $('#formMsg').textContent = err.message; }
 };
 
+let lastNoNeeds = false;
 function renderResults(r) {
   if (r.sevBase != null) $('#sevAutoInfo').textContent = ` (aktuell ${r.sevBase} Punkte)`;
   if (!r.tours.length) {
@@ -197,7 +237,8 @@ function renderResults(r) {
       <div class="muted">${t.controlCount} Kontrollfahrten · ${t.controlMinutes} Min. kontrolliert · Ø ${Math.round(t.controlMinutes / Math.max(1, t.controlCount))} Min.</div>
       <div class="chips">${chips}</div></summary>${rows}</details>`;
   }).join('');
-  $('#results').innerHTML = html + `<p class="muted">${esc(r.info || '')}</p>`;
+  const hint = lastNoNeeds ? '<div class="card"><b>Hinweis:</b> Es ist noch keine Bedarfsliste importiert. Ohne Bedarf gibt es keine Punkte, deshalb sind die Touren kurz. Bitte unter „Linien &amp; Bedarf“ die Liste einfügen.</div>' : '';
+  $('#results').innerHTML = hint + html + `<p class="muted">${esc(r.info || '')}</p>`;
 }
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }

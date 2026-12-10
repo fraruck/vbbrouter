@@ -58,3 +58,6 @@ table.lines td input[type=number] { width: 70px; padding: 5px; margin: 0; }
 }
 .spinner { text-align: center; padding: 30px; color: var(--muted); }
 #formMsg { color: var(--accent2); margin: 6px 0; font-size: .95rem; }
+.suggest { position: absolute; z-index: 50; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); max-height: 320px; overflow-y: auto; }
+.suggest button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); padding: 12px; font-size: 1rem; }
+.suggest button:hover, .suggest button:focus { background: var(--bg); }

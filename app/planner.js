@@ -247,7 +247,8 @@
     }
 
     const startLabel = { st: opt.start, time: opt.startTime, score: 0, mask: 0, parent: null, leg: null, counts: {}, ready: true, ridden: new Set() };
-    push(startLabel);
+    // Startpunkt nicht in die Vergleichsliste: sonst „schlägt“ er jede Rückkehr zum Start mit wenig Punkten
+    buckets.set(Math.floor(startLabel.time), [startLabel]);
     const finals = [];
     let expanded = 0;
 
