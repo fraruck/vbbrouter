@@ -103,7 +103,8 @@ for name, keys in sorted(by_name.items()):
     for g in groups:
         idx = len(stations)
         c = g['c'] or (0, 0)
-        stations.append([name, round(c[0], 5), round(c[1], 5)])
+        in_vbb = any(k.startswith(('de:11', 'de:12')) for k in g['k'])
+        stations.append([name, round(c[0], 5), round(c[1], 5)] + ([] if in_vbb else [1]))
         for k in g['k']: canon[k] = idx
 
 # ---------- Linien / Muster / Fahrten kodieren ----------

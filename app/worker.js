@@ -8,7 +8,7 @@ self.onmessage = async e => {
       if (!res.ok) throw new Error('Fahrplandaten nicht ladbar (' + res.status + ')');
       const data = await res.json();
       net = Planner.decode(data);
-      self.postMessage({ type: 'ready', stations: data.stations.map(s => s[0]), lines: data.lines,
+      self.postMessage({ type: 'ready', stations: data.stations.map(s => s[0]), outside: data.stations.map(s => !!s[3]), lines: data.lines,
         generated: data.generated, baseDate: data.baseDate, days: data.days });
     } else if (m.type === 'plan') {
       self.postMessage({ type: 'result', result: Planner.plan(net, m.opt) });

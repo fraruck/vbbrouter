@@ -1,7 +1,7 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const STORE = 'kontrolltour-v1';
-let stations = [], stationIdx = new Map(), lineInfo = [], meta = null;
+let outside = [], stations = [], stationIdx = new Map(), lineInfo = [], meta = null;
 let state = load();
 const worker = new Worker('worker.js');
 
@@ -22,7 +22,7 @@ function showTab(t) {
 }
 
 // ---------- Formular speichern ----------
-const fields = ['startTime', 'endTime', 'start', 'end', 'target', 'rideMin', 'rideMax', 'minTransfer', 'maxWait', 'maxPerLine', 'waitPenalty', 'transportPenalty', 'surplusPoints', 'sevPoints', 'allowS'];
+const fields = ['startTime', 'endTime', 'start', 'end', 'target', 'rideMin', 'rideMax', 'minTransfer', 'maxWait', 'maxPerLine', 'waitPenalty', 'transportPenalty', 'surplusPoints', 'sevPoints', 'outPenalty', 'allowS'];
 for (const f of fields) {
   const el = $('#' + f);
   if (state.form[f] !== undefined) { if (el.type === 'checkbox') el.checked = state.form[f]; else el.value = state.form[f]; }
@@ -53,7 +53,19 @@ renderVias();
 // ---------- Linien ----------
 function renderLines() {
   const q = $('#lineFilter').value.trim().toUpperCase();
-  const rows = lineInfo.filter(l => !q || l.name.includes(q)).map(l => {
+  const key = l => {
+    const s = state.lines[l.name] || {};
+    const inList = s.need != null ? 0 : 1;
+    const m = l.name.match(/^(RE|RB)(\d+)/);
+    const typ = m ? (m[1] === 'RE' ? 0 : 1) : 2;
+    return [inList, typ, m ? +m[2] : 0, l.name];
+  };
+  const sorted = lineInfo.slice().sort((a, b) => {
+    const x = key(a), y = key(b);
+    for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+    return x[3].localeCompare(y[3]);
+  });
+  const rows = sorted.filter(l => !q || l.name.includes(q)).map(l => {
     const s = state.lines[l.name] || {};
     return `<tr data-l="${l.name}"><td><span class="badge ${l.modes.includes('R') ? '' : 'SEV'}">${l.name}</span>${l.modes.includes('SEV') ? ' <small class="muted">+SEV</small>' : ''}</td>
       <td><input type="number" data-k="need" value="${s.need ?? ''}" placeholder="–"></td>
@@ -107,7 +119,7 @@ $('#needFile').onchange = async e => { const f = e.target.files[0]; if (f) impor
 worker.onmessage = e => {
   const m = e.data;
   if (m.type === 'ready') {
-    meta = m; stations = m.stations;
+    meta = m; stations = m.stations; outside = m.outside || [];
     stations.forEach((n, i) => { if (!stationIdx.has(n)) stationIdx.set(n, i); });
     sortedNames = [...stationIdx.keys()].sort((a, b) => a.localeCompare(b, 'de'));
     const names = new Map();
@@ -198,7 +210,7 @@ $('#planBtn').onclick = () => {
       minTransfer: +$('#minTransfer').value, maxWait: +$('#maxWait').value,
       maxPerLine: +$('#maxPerLine').value || 0, allowS: $('#allowS').checked,
       waitPenalty: +$('#waitPenalty').value, transportPenalty: +$('#transportPenalty').value,
-      surplusPoints: +$('#surplusPoints').value, sevPoints: +$('#sevPoints').value || 0, results: 5,
+      surplusPoints: +$('#surplusPoints').value, sevPoints: +$('#sevPoints').value || 0, outPenalty: $('#outPenalty').value === '' ? 30 : +$('#outPenalty').value, results: 5,
     };
     $('#results').innerHTML = '<div class="spinner">Berechne Touren …</div>';
     showTab('results');
@@ -226,7 +238,7 @@ function renderResults(r) {
         const p = l.points;
         rows += `<div class="leg ${l.control ? '' : 'transport'}"><div class="time">${fmt(l.dep)}–${fmt(l.arr)}</div>
           <div><span class="badge ${l.mode}">${l.mode === 'SEV' ? 'SEV ' : ''}${esc(l.lineName)}</span></div>
-          <div class="route">${esc(stations[l.from])} → ${esc(stations[l.to])}
+          <div class="route">${esc(stations[l.from])} → ${esc(stations[l.to])}${outside[l.to] ? ' <span class="out">außerhalb VBB</span>' : ''}
           <small>${l.arr - l.dep} Min.${l.mode === 'SEV' ? ' · SEV-Bus' : ''}${l.control ? '' : ' · Verbindungsfahrt'}${l.short ? ' · Zug ' + esc(l.short) : ''} · Ri. ${esc(l.headsign || '')}</small></div>
           <div class="p ${p < 0 ? 'neg' : ''}">${p > 0 ? '+' : ''}${p}</div></div>`;
       }

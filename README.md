@@ -16,7 +16,7 @@ cd app && python3 -m http.server 8000
 ## Punkte
 Kontrollfahrt = 10 bis 50 Punkte je nach offenem Bedarf (jede Fahrt auf der Linie senkt den Bedarf um 1),
 SEV-Busse zählen getrennt und bekommen einen festen Bonus (automatisch = Punkte eines Zugs mit mittlerem Bedarf). ×1,5 für Wunschlinien, −3 % pro Minute Abweichung von der idealen Fahrzeit (min. 30 %).
-Linien mit Bedarf ≤ 0 oder ohne Eintrag in der Liste geben 0 Punkte. Abzüge: Wartezeit (0,5 P/Min.) und Verbindungsfahrten ohne Kontrolle, z. B. S-Bahn (0,3 P/Min.).
+Ausstieg an Haltestellen außerhalb des VBB (nicht Berlin/Brandenburg) kostet 30 P. Linien mit Bedarf ≤ 0 oder ohne Eintrag in der Liste geben 0 Punkte. Abzüge: Wartezeit (0,5 P/Min.) und Verbindungsfahrten ohne Kontrolle, z. B. S-Bahn (0,3 P/Min.).
 Bedarf kann per QR-Code/Link aufs andere Gerät übertragen werden (Daten nur im Link, kein Server). Nach einer Tour zieht „Diese Tour gefahren“ die Kontrollfahrten vom Bedarf ab.
 
 QR-Code: qrcode-generator von Kazuhiko Arase (MIT).

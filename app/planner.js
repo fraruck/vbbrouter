@@ -192,6 +192,7 @@
     const vias = (opt.vias || []).filter(v => v.station != null);
     const fullMask = (1 << vias.length) - 1;
     const K = opt.labelsPerStation ?? 6;
+    const outPenalty = opt.outPenalty ?? 30;
 
     // Späteste Abfahrt zum Ziel, und (bei Zwischenhalten) zu jedem Zwischenhalt
     const Lend = latestDeparture(net, act, opt.end, endTime, transfer);
@@ -265,7 +266,7 @@
           for (const [w, m] of net.walks[l.st]) {
             const nt = l.time + m;
             if (!feasible(w, nt, l.mask, true)) continue;
-            push({ st: w, time: nt, score: l.score + scorer.transport(m), mask: viaMask(w, l.mask), parent: l,
+            push({ st: w, time: nt, score: l.score + scorer.transport(m) - (net.stations[w][3] ? outPenalty : 0), mask: viaMask(w, l.mask), parent: l,
               leg: { walk: true, from: l.st, to: w, min: m, dep: l.time, arr: nt }, counts: l.counts, ready: true, ridden: l.ridden });
           }
         }
@@ -295,6 +296,7 @@
             let pts = !control ? scorer.transport(dur)
               : mode === 'SEV' ? scorer.sev(ln, dur) : scorer.leg(ln, dur, l.counts[ck] || 0);
             pts += scorer.wait(waitMin);
+            if (net.stations[st][3]) pts -= outPenalty; // Ausstieg außerhalb des VBB-Gebiets
             let time = ta, ready = false;
             const nv = mask & ~l.mask;
             if (nv) for (let k = 0; k < vias.length; k++) if (nv & (1 << k) && vias[k].pause) { time += vias[k].pause; }
