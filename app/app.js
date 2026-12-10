@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const STORE = 'kontrolltour-v1';
 let hids = [], outside = [], stations = [], stationIdx = new Map(), lineInfo = [], meta = null;
 let state = load();
-const worker = new Worker('worker.js?v=5');
+const worker = new Worker('worker.js?v=6');
 
 function load() {
   try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; }
@@ -26,10 +26,27 @@ const fields = ['startTime', 'endTime', 'start', 'end', 'target', 'rideMin', 'ri
 for (const f of fields) {
   const el = $('#' + f);
   if (state.form[f] !== undefined) { if (el.type === 'checkbox') el.checked = state.form[f]; else el.value = state.form[f]; }
-  el.addEventListener('change', () => { state.form[f] = el.type === 'checkbox' ? el.checked : el.value; save(); });
+  el.setAttribute('autocomplete', 'off');
+  el.addEventListener('change', () => { state.form[f] = el.type === 'checkbox' ? el.checked : el.value; save(); checkRules(); });
 }
+// Browser stellt beim Neuladen manchmal alte Feldwerte wieder her: gespeicherte Werte erneut setzen
+window.addEventListener('pageshow', () => {
+  for (const f of fields) { const el = $('#' + f); if (state.form[f] !== undefined) { if (el.type === 'checkbox') el.checked = state.form[f]; else el.value = state.form[f]; } }
+  checkRules();
+});
+function checkRules() {
+  const t = +$('#target').value || 20, mn = +$('#rideMin').value || 10, mx = +$('#rideMax').value || 40;
+  const msg = [];
+  if (mn > t) msg.push(`„Kürzeste Kontrollfahrt“ (${mn}) ist länger als die ideale Fahrzeit (${t}). Normal wären z. B. 10.`);
+  if (mx < t) msg.push(`„Längste Kontrollfahrt“ (${mx}) ist kürzer als die ideale Fahrzeit (${t}).`);
+  if (mn >= mx) msg.push('Kürzeste und längste Kontrollfahrt sind gleich oder vertauscht.');
+  rulesWarning = msg.join(' ');
+  const w = $('#rulesWarn'); if (w) { w.textContent = rulesWarning ? '⚠ ' + rulesWarning : ''; w.hidden = !rulesWarning; }
+}
+let rulesWarning = '';
 $('#date').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
+checkRules();
 $('#resetRules').onclick = () => { state.form = {}; save(); location.reload(); };
 
 // ---------- Punkte-Modus ----------
@@ -305,7 +322,8 @@ function renderResults(r, keep) {
       <div class="apply"><button type="button" class="secondary" data-apply="${n}">✓ Diese Tour gefahren: Bedarf abziehen</button></div></details>`;
   }).join('');
   const noCtrl = r.tours.every(t => !t.controlCount) ? '<div class="card"><b>Hinweis:</b> In keiner Tour ist eine Kontrollfahrt möglich. Bitte unter „Regeln“ die kürzeste/längste Kontrollfahrt, die Mindest-Halte und ausgeschlossene Linien prüfen, oder dort „Alle Einstellungen zurücksetzen“ drücken.</div>' : '';
-  const hint = noCtrl + (lastNoNeeds ? '<div class="card"><b>Hinweis:</b> Es ist noch keine Bedarfsliste importiert. Ohne Bedarf gibt es keine Punkte, deshalb sind die Touren kurz. Bitte unter „Linien &amp; Bedarf“ die Liste einfügen.</div>' : '');
+  const rw = rulesWarning ? `<div class="card warncard"><b>Achtung, Regeln prüfen:</b> ${esc(rulesWarning)} <button type="button" class="secondary" onclick="showTab('rules')">Zu den Regeln</button></div>` : '';
+  const hint = rw + noCtrl + (lastNoNeeds ? '<div class="card"><b>Hinweis:</b> Es ist noch keine Bedarfsliste importiert. Ohne Bedarf gibt es keine Punkte, deshalb sind die Touren kurz. Bitte unter „Linien &amp; Bedarf“ die Liste einfügen.</div>' : '');
   const rp = replanPrefix.length ? `<div class="card banner">${esc(replanInfo)}</div>` : '';
   $('#results').innerHTML = rp + hint + html + `<p class="muted">${esc(r.info || '')}</p>`;
 }
