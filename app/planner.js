@@ -65,7 +65,7 @@
       const t = a.t;
       for (let i = 0; i < t.stations.length - 1; i++) conns.push([t.dep[i] + a.off, a.key, i, a]);
     }
-    conns.sort((x, y) => y[0] - x[0]);
+    conns.sort((x, y) => y[0] - x[0] || y[2] - x[2]);
     const tripBest = new Map(); // key -> späteste nutzbare Ankunft-ok
     for (const [td, key, i, a] of conns) {
       const t = a.t;
@@ -191,8 +191,8 @@
       sev(lineName, minutes) {
         let base = sevBase;
         if (opt.wish && opt.wish.includes(lineName)) base *= 1.5;
-        const dev = Math.abs(minutes - opt.target);
-        const tf = Math.max(0.3, 1 - dev * (opt.devPenalty ?? 0.015));
+        const dev = Math.max(0, Math.abs(minutes - opt.target) - (opt.tolerance ?? 5));
+        const tf = Math.max(0.3, 1 - dev * (opt.devPenalty ?? 0.02));
         return Math.round(base * tf * 10) / 10;
       },
       // Punkte für eine Kontrollfahrt
@@ -204,12 +204,12 @@
           ? (opt.flatMode ? 30 : 10 + 40 * Math.min(rem, maxNeed) / maxNeed)
           : (opt.surplusPoints ?? 0);
         if (opt.wish && opt.wish.includes(lineName)) base *= 1.5;
-        const dev = Math.abs(minutes - opt.target);
-        const tf = Math.max(0.3, 1 - dev * (opt.devPenalty ?? 0.015));
+        const dev = Math.max(0, Math.abs(minutes - opt.target) - (opt.tolerance ?? 5));
+        const tf = Math.max(0.3, 1 - dev * (opt.devPenalty ?? 0.02));
         return Math.round(base * tf * 10) / 10;
       },
-      wait(min) { return -min * (opt.waitPenalty ?? 0.5); },
-      transport(min) { return -min * (opt.transportPenalty ?? 0.3); },
+      wait(min) { return -min * (opt.waitPenalty ?? 1); },
+      transport(min) { return -min * (opt.transportPenalty ?? 1) - (opt.transportLegPenalty ?? 8); },
     };
   }
 
@@ -233,7 +233,7 @@
     const scorer = makeScorer(net, opt);
     const vias = (opt.vias || []).filter(v => v.station != null);
     const fullMask = (1 << vias.length) - 1;
-    const K = opt.labelsPerStation ?? 6;
+    const K = opt.labelsPerStation ?? 10;
     const outPenalty = opt.outPenalty ?? 30;
 
     // Späteste Abfahrt zum Ziel, und (bei Zwischenhalten) zu jedem Zwischenhalt
@@ -318,7 +318,9 @@
         const deps = depsAt[l.st];
         let lo = 0, hi = deps.length;
         while (lo < hi) { const mid = (lo + hi) >> 1; if (deps[mid][0] < earliest) lo = mid + 1; else hi = mid; }
-        for (let d = lo; d < deps.length && deps[d][0] <= latest; d++) {
+        // Mindestens die nächsten 4 Abfahrten ansehen (auch wenn länger als die max. Wartezeit),
+        // damit man an Bahnhöfen mit Stundentakt nicht „hängen bleibt“
+        for (let d = lo; d < deps.length && (deps[d][0] <= latest || (d < lo + 4 && deps[d][0] <= l.time + 120)); d++) {
           const [td, a, i] = deps[d];
           if (l.ridden.has(a.key)) continue;
           const banned = opt._banned && opt._banned.has(a.key);
@@ -343,6 +345,9 @@
             // Bonus je Kontrollfahrt (fördert viele Fahrten); nur auf Linien mit offenem Bedarf bzw. SEV
             if (control && (mode === 'SEV' || ((opt.needs || {})[ln] || 0) - (l.counts[ck] || 0) > 0 || opt.bonusAll)) pts += opt.rideBonus ?? 15;
             pts += scorer.wait(waitMin);
+            pts -= opt.boardPenalty ?? 2; // jeder Einstieg = ein Umstieg
+            const prevTransport = l.leg && !l.leg.walk && !l.leg.control;
+            if (!control && prevTransport) pts -= opt.chainPenalty ?? 15; // zwei Verbindungsfahrten hintereinander
             if (net.stations[st][3]) pts -= outPenalty; // Ausstieg außerhalb des VBB-Gebiets
             let time = ta, ready = false;
             const nv = mask & ~l.mask;

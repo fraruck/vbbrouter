@@ -16,7 +16,7 @@ cd app && python3 -m http.server 8000
 ## Punkte
 Kontrollfahrt = 10 bis 50 Punkte je nach offenem Bedarf (jede Fahrt auf der Linie senkt den Bedarf um 1),
 SEV-Busse zählen getrennt und bekommen einen festen Bonus (automatisch = Punkte eines Zugs mit mittlerem Bedarf). +15 Bonus je Kontrollfahrt auf Linien mit Bedarf (und SEV); Halte-Minimum pro Linie (z. B. Doppeltraktion). ×1,5 für Wunschlinien, −1,5 % pro Minute Abweichung von der idealen Fahrzeit (min. 30 %).
-Ausstieg an Haltestellen außerhalb des VBB (nicht Berlin/Brandenburg) kostet 30 P. Linien mit Bedarf ≤ 0 oder ohne Eintrag in der Liste geben 0 Punkte. Abzüge: Wartezeit (0,5 P/Min.) und Verbindungsfahrten ohne Kontrolle, z. B. S-Bahn (0,3 P/Min.).
+Ausstieg an Haltestellen außerhalb des VBB (nicht Berlin/Brandenburg) kostet 30 P. Linien mit Bedarf ≤ 0 oder ohne Eintrag in der Liste geben 0 Punkte. Abzüge: 1 P je Minute Warten oder Verbindungsfahrt, 8 P je Verbindungsfahrt, 2 P je Umstieg, 15 P für zwei Verbindungsfahrten hintereinander. Bis 5 Min. Abweichung von der idealen Fahrzeit kein Abzug, danach 2 %/Min.
 Umläufe: Der VBB-Fahrplan hat keine Umlaufdaten. Die App schätzt sie (Ankunft an der Endstation + Abfahrt derselben Linie dort innerhalb der Wendezeit = gleiches Fahrzeug) und kontrolliert jeden Umlauf nur einmal pro Tour.
 
 Bedarf kann per QR-Code/Link aufs andere Gerät übertragen werden (Daten nur im Link, kein Server). Nach einer Tour zieht „Diese Tour gefahren“ die Kontrollfahrten vom Bedarf ab.

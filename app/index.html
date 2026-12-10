@@ -93,7 +93,7 @@
       </div>
       <div class="row">
         <label>Umstiegszeit mind. <input type="number" id="minTransfer" value="3" min="0" max="30"></label>
-        <label>Wartezeit max. <input type="number" id="maxWait" value="20" min="1" max="90"></label>
+        <label>Wartezeit normal max. <input type="number" id="maxWait" value="20" min="1" max="90"></label>
         <label>Fahrten je Linie max. <input type="number" id="maxPerLine" value="" min="1" placeholder="egal"></label>
       </div>
       <label class="check"><input type="checkbox" id="oncePerBlock" checked> Jeden Zug (Umlauf) nur einmal kontrollieren</label>
@@ -110,13 +110,15 @@
         </select>
       </label>
       <p class="muted">Im Modus „Gleich“ gibt jede Fahrt auf einer Linie mit Bedarf über 0 genau 30 Punkte (plus Bonus). Linien mit Bedarf 0 oder weniger geben nichts. Auch hier zählt jede Fahrt den Bedarf um 1 runter.</p>
-      <p class="muted">So wird gerechnet: Jede Kontrollfahrt im Zug bringt 10 bis 50 Punkte, je nach offenem Bedarf der Linie (jede Fahrt senkt den Bedarf um 1). SEV-Busse bekommen einen festen Bonus. Dazu kommt ein Bonus für jede Kontrollfahrt auf einer Linie mit Bedarf (mehr Bonus = mehr, dafür kürzere Fahrten). Weicht die Fahrzeit von der idealen ab, gibt es pro Minute 1,5 % weniger. Wartezeit und Verbindungsfahrten ohne Kontrolle kosten Punkte.</p>
+      <p class="muted">So wird gerechnet: Jede Kontrollfahrt im Zug bringt 10 bis 50 Punkte je nach offenem Bedarf (jede Fahrt senkt den Bedarf um 1), dazu einen Bonus je Kontrollfahrt. SEV-Busse bekommen einen festen Bonus. Bis 5 Minuten Abweichung von der idealen Fahrzeit gibt es keinen Abzug, danach 2 % pro Minute. Jede Minute Warten oder Verbindungsfahrt kostet 1 Punkt, jede Verbindungsfahrt zusätzlich 8, jeder Umstieg 2, zwei Verbindungsfahrten direkt hintereinander nochmal 15. Fährt an einem Bahnhof innerhalb der Wartezeit nichts, schaut die App trotzdem auf die nächsten Abfahrten.</p>
       <div class="row">
-        <label>Abzug pro Wartemin. <input type="number" id="waitPenalty" value="0.5" step="0.1" min="0"></label>
-        <label>Abzug pro Min. Verbindungsfahrt <input type="number" id="transportPenalty" value="0.3" step="0.1" min="0"></label>
+        <label>Abzug pro Wartemin. <input type="number" id="waitPenalty" value="1" step="0.1" min="0"></label>
+        <label>Abzug pro Min. Verbindungsfahrt <input type="number" id="transportPenalty" value="1" step="0.1" min="0"></label>
+        <label>Abzug je Verbindungsfahrt <input type="number" id="transportLegPenalty" value="8" step="1" min="0"></label>
+        <label>Abzug je Umstieg <input type="number" id="boardPenalty" value="2" step="1" min="0"></label>
         <label>Punkte bei Bedarf 0 / negativ / nicht in Liste <input type="number" id="surplusPoints" value="0" step="1" min="0"></label>
         <label>Bonus je Kontrollfahrt <input type="number" id="rideBonus" value="15" step="1" min="0"></label>
-        <label>Abzug % pro Min. Abweichung <input type="number" id="devPct" value="1.5" step="0.5" min="0"></label>
+        <label>Abzug % pro Min. Abweichung <input type="number" id="devPct" value="2" step="0.5" min="0"></label>
         <label>Abzug Ausstieg außerhalb VBB <input type="number" id="outPenalty" value="30" step="5" min="0"></label>
         <label>SEV-Bonus pro Fahrt <input type="number" id="sevPoints" value="" min="0" step="1" placeholder="automatisch"></label>
       </div>
