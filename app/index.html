@@ -103,6 +103,13 @@
     </div>
     <div class="card">
       <h2>Punkte</h2>
+      <label>Punkte-Modus
+        <select id="pointMode">
+          <option value="need">Nach Bedarf: mehr Bedarf = mehr Punkte</option>
+          <option value="flat">Gleich: jede Linie mit Bedarf gibt gleich viele Punkte</option>
+        </select>
+      </label>
+      <p class="muted">Im Modus „Gleich“ gibt jede Fahrt auf einer Linie mit Bedarf über 0 genau 30 Punkte (plus Bonus). Linien mit Bedarf 0 oder weniger geben nichts. Auch hier zählt jede Fahrt den Bedarf um 1 runter.</p>
       <p class="muted">So wird gerechnet: Jede Kontrollfahrt im Zug bringt 10 bis 50 Punkte, je nach offenem Bedarf der Linie (jede Fahrt senkt den Bedarf um 1). SEV-Busse bekommen einen festen Bonus. Dazu kommt ein Bonus für jede Kontrollfahrt auf einer Linie mit Bedarf (mehr Bonus = mehr, dafür kürzere Fahrten). Weicht die Fahrzeit von der idealen ab, gibt es pro Minute 1,5 % weniger. Wartezeit und Verbindungsfahrten ohne Kontrolle kosten Punkte.</p>
       <div class="row">
         <label>Abzug pro Wartemin. <input type="number" id="waitPenalty" value="0.5" step="0.1" min="0"></label>

@@ -22,7 +22,7 @@ function showTab(t) {
 }
 
 // ---------- Formular speichern ----------
-const fields = ['startTime', 'endTime', 'start', 'end', 'target', 'rideMin', 'rideMax', 'minTransfer', 'maxWait', 'maxPerLine', 'waitPenalty', 'transportPenalty', 'surplusPoints', 'sevPoints', 'outPenalty', 'rideBonus', 'devPct', 'oncePerBlock', 'maxTurn', 'allowS'];
+const fields = ['startTime', 'endTime', 'start', 'end', 'target', 'rideMin', 'rideMax', 'minTransfer', 'maxWait', 'maxPerLine', 'waitPenalty', 'transportPenalty', 'surplusPoints', 'sevPoints', 'outPenalty', 'rideBonus', 'devPct', 'oncePerBlock', 'maxTurn', 'pointMode', 'allowS'];
 for (const f of fields) {
   const el = $('#' + f);
   if (state.form[f] !== undefined) { if (el.type === 'checkbox') el.checked = state.form[f]; else el.value = state.form[f]; }
@@ -213,7 +213,7 @@ $('#planBtn').onclick = () => {
       maxPerLine: +$('#maxPerLine').value || 0, allowS: $('#allowS').checked,
       waitPenalty: +$('#waitPenalty').value, transportPenalty: +$('#transportPenalty').value,
       surplusPoints: +$('#surplusPoints').value, sevPoints: +$('#sevPoints').value || 0, outPenalty: $('#outPenalty').value === '' ? 30 : +$('#outPenalty').value,
-      rideBonus: $('#rideBonus').value === '' ? 15 : +$('#rideBonus').value, devPenalty: ($('#devPct').value === '' ? 1.5 : +$('#devPct').value) / 100, oncePerBlock: $('#oncePerBlock').checked, maxTurn: +$('#maxTurn').value || 45, results: 5,
+      rideBonus: $('#rideBonus').value === '' ? 15 : +$('#rideBonus').value, devPenalty: ($('#devPct').value === '' ? 1.5 : +$('#devPct').value) / 100, flatMode: $('#pointMode').value === 'flat', oncePerBlock: $('#oncePerBlock').checked, maxTurn: +$('#maxTurn').value || 45, results: 5,
     };
     $('#results').innerHTML = '<div class="spinner">Berechne Touren …</div>';
     showTab('results');

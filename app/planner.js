@@ -183,7 +183,7 @@
     // SEV-Bonus: automatisch so viel wie ein Zug mit mittlerem (Median-)Bedarf
     const sorted = vals.slice().sort((a, b) => a - b);
     const median = sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : maxNeed / 2;
-    const sevAuto = 10 + 40 * median / maxNeed;
+    const sevAuto = opt.flatMode ? 30 : 10 + 40 * median / maxNeed;
     const sevBase = opt.sevPoints > 0 ? opt.sevPoints : sevAuto;
     return {
       sevBase: Math.round(sevBase),
@@ -200,7 +200,9 @@
         let need = needs[lineName];
         if (need === undefined) need = opt.unknownNeed ?? 0;
         const rem = need - alreadyRidden;
-        let base = rem > 0 ? 10 + 40 * Math.min(rem, maxNeed) / maxNeed : (opt.surplusPoints ?? 0);
+        let base = rem > 0
+          ? (opt.flatMode ? 30 : 10 + 40 * Math.min(rem, maxNeed) / maxNeed)
+          : (opt.surplusPoints ?? 0);
         if (opt.wish && opt.wish.includes(lineName)) base *= 1.5;
         const dev = Math.abs(minutes - opt.target);
         const tf = Math.max(0.3, 1 - dev * (opt.devPenalty ?? 0.015));
