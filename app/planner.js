@@ -136,6 +136,45 @@
     };
   }
 
+  // ---------- Umläufe schätzen ----------
+  // GTFS vom VBB enthält keine Umlauf-Infos. Schätzung: Kommt eine Fahrt einer Linie an ihrer
+  // Endstation an und fährt dort innerhalb von maxTurn Minuten eine Fahrt derselben Linie los,
+  // gilt das als dasselbe Fahrzeug (früheste Ankunft zuerst).
+  function estimateBlocks(net, act, minTurn, maxTurn) {
+    const byLine = new Map();
+    for (const a of act) {
+      const k = net.lines[a.t.line][0] + '|' + net.lines[a.t.line][1];
+      if (!byLine.has(k)) byLine.set(k, []);
+      byLine.get(k).push(a);
+    }
+    const parent = new Map();
+    const find = x => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+    for (const a of act) parent.set(a.key, a.key);
+    for (const list of byLine.values()) {
+      const arrivals = new Map(); // station -> [{time,key,used}]
+      for (const a of list) {
+        const t = a.t, st = t.stations[t.stations.length - 1];
+        if (!arrivals.has(st)) arrivals.set(st, []);
+        arrivals.get(st).push({ time: t.arr[t.arr.length - 1] + a.off, key: a.key, used: false });
+      }
+      for (const arr of arrivals.values()) arr.sort((x, y) => x.time - y.time);
+      const starts = list.slice().sort((x, y) => (x.t.dep[0] + x.off) - (y.t.dep[0] + y.off));
+      for (const a of starts) {
+        const dep = a.t.dep[0] + a.off, cand = arrivals.get(a.t.stations[0]);
+        if (!cand) continue;
+        for (const c of cand) {
+          if (c.used || c.key === a.key) continue;
+          if (c.time > dep - minTurn) break;
+          if (dep - c.time > maxTurn) continue;
+          c.used = true; parent.set(find(a.key), find(c.key)); break;
+        }
+      }
+    }
+    const block = new Map();
+    for (const a of act) block.set(a.key, find(a.key));
+    return block;
+  }
+
   // ---------- Bewertung ----------
   function makeScorer(net, opt) {
     const needs = opt.needs || {};
@@ -197,6 +236,7 @@
 
     // Späteste Abfahrt zum Ziel, und (bei Zwischenhalten) zu jedem Zwischenhalt
     const Lend = latestDeparture(net, act, opt.end, endTime, transfer);
+    const blocks = opt.oncePerBlock === false ? null : estimateBlocks(net, act, opt.minTurn ?? 2, opt.maxTurn ?? 45);
     const Lvia = vias.map(v => {
       const latestAtVia = Lend[v.station] - (v.pause || 0) - transfer;
       const lim = v.latest != null ? Math.min(v.latest, latestAtVia) : latestAtVia;
@@ -292,7 +332,8 @@
             const st = t.stations[j];
             const mask = viaMask(st, l.mask);
             if (!feasible(st, ta, mask, false)) continue;
-            const control = !banned && mode !== 'S' && dur >= minR && dur <= rideMax &&
+            const blockSeen = blocks && l.ridden.has('b' + blocks.get(a.key));
+            const control = !banned && !blockSeen && mode !== 'S' && dur >= minR && dur <= rideMax &&
               (j - i - 1) >= (minStops[ln] || 0) &&
               (!opt.maxPerLine || (l.counts[ck] || 0) < opt.maxPerLine);
             let pts = !control ? scorer.transport(dur)
@@ -306,8 +347,9 @@
             if (nv) for (let k = 0; k < vias.length; k++) if (nv & (1 << k) && vias[k].pause) { time += vias[k].pause; }
             const counts = control ? Object.assign({}, l.counts, { [ck]: (l.counts[ck] || 0) + 1 }) : l.counts;
             const ridden = new Set(l.ridden); ridden.add(a.key);
+            if (control && blocks) ridden.add('b' + blocks.get(a.key));
             const leg = makeLeg(a, i, j);
-            leg.control = control; leg.points = Math.round(pts * 10) / 10; leg.wait = waitMin; leg.mode = mode; leg.lineName = ln;
+            leg.control = control; leg.sameBlock = !!blockSeen; leg.points = Math.round(pts * 10) / 10; leg.wait = waitMin; leg.mode = mode; leg.lineName = ln;
             push({ st, time, score: l.score + pts, mask, parent: l, leg, counts, ready, ridden });
           }
         }
@@ -375,7 +417,7 @@
     return { tours, info, sevBase: makeScorer(net, opt).sevBase };
   }
 
-  const api = { decode, plan, dayIndex, earliestJourney, activeTrips };
+  const api = { estimateBlocks, decode, plan, dayIndex, earliestJourney, activeTrips };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Planner = api;
 })(typeof self !== 'undefined' ? self : this);

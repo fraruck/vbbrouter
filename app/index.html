@@ -96,6 +96,9 @@
         <label>Wartezeit max. <input type="number" id="maxWait" value="20" min="1" max="90"></label>
         <label>Fahrten je Linie max. <input type="number" id="maxPerLine" value="" min="1" placeholder="egal"></label>
       </div>
+      <label class="check"><input type="checkbox" id="oncePerBlock" checked> Jeden Zug (Umlauf) nur einmal kontrollieren</label>
+      <label>Wendezeit max. (Min.) für Umlauf-Schätzung <input type="number" id="maxTurn" value="45" min="5" max="180"></label>
+      <p class="muted">Die VBB-Daten enthalten keine Umläufe. Die App schätzt sie: Kommt ein Zug an seiner Endstation an und fährt dort kurz danach ein Zug derselben Linie wieder los, gilt das als dasselbe Fahrzeug. Fährst du so einen Zug nochmal, zählt das nur als Verbindungsfahrt.</p>
       <label class="check"><input type="checkbox" id="allowS" checked> S-Bahn als Verbindungsfahrt erlauben (gibt keine Punkte)</label>
     </div>
     <div class="card">
