@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const STORE = 'kontrolltour-v1';
 let hids = [], outside = [], stations = [], stationIdx = new Map(), lineInfo = [], meta = null;
 let state = load();
-const worker = new Worker('worker.js');
+const worker = new Worker('worker.js?v=5');
 
 function load() {
   try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; }
@@ -29,6 +29,8 @@ for (const f of fields) {
   el.addEventListener('change', () => { state.form[f] = el.type === 'checkbox' ? el.checked : el.value; save(); });
 }
 $('#date').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+$('#resetRules').onclick = () => { state.form = {}; save(); location.reload(); };
 
 // ---------- Punkte-Modus ----------
 const MODE_INFO = {
@@ -196,6 +198,8 @@ function st(name, label) {
   if (i === undefined) throw new Error(`${label} „${name || ''}“ nicht gefunden. Bitte aus der Vorschlagsliste wählen.`);
   return i;
 }
+// Zahl aus einem Feld; leer/ungültig/zu klein → Standardwert
+function numOr(sel, def, min) { const v = parseFloat(String($(sel).value).replace(',', '.')); return isFinite(v) && v >= min ? v : def; }
 $('#planBtn').onclick = () => {
   $('#formMsg').textContent = '';
   try {
@@ -217,14 +221,15 @@ $('#planBtn').onclick = () => {
     });
     const opt = {
       date: $('#date').value, start, end, startTime, endTime, vias, needs, wish, excluded, minRide, minStops,
-      target: +$('#target').value, rideMin: +$('#rideMin').value, rideMax: +$('#rideMax').value,
-      minTransfer: +$('#minTransfer').value, maxWait: +$('#maxWait').value,
+      target: numOr('#target', 20, 5), rideMin: numOr('#rideMin', 10, 1), rideMax: numOr('#rideMax', 40, 5),
+      minTransfer: numOr('#minTransfer', 3, 0), maxWait: numOr('#maxWait', 20, 1),
       maxPerLine: +$('#maxPerLine').value || 0, allowS: $('#allowS').checked,
       waitPenalty: +$('#waitPenalty').value, transportPenalty: +$('#transportPenalty').value,
       surplusPoints: +$('#surplusPoints').value, sevPoints: +$('#sevPoints').value || 0, outPenalty: $('#outPenalty').value === '' ? 30 : +$('#outPenalty').value,
       rideBonus: $('#rideBonus').value === '' ? 15 : +$('#rideBonus').value, devPenalty: ($('#devPct').value === '' ? 2 : +$('#devPct').value) / 100,
       transportLegPenalty: $('#transportLegPenalty').value === '' ? 8 : +$('#transportLegPenalty').value, boardPenalty: $('#boardPenalty').value === '' ? 2 : +$('#boardPenalty').value, pointMode: $('#pointMode').value, highThreshold: +$('#highThreshold').value || 7, highBonus: $('#highBonus').value === '' ? 20 : +$('#highBonus').value, oncePerBlock: $('#oncePerBlock').checked, maxTurn: +$('#maxTurn').value || 45, results: 5,
     };
+    if (opt.rideMax < opt.rideMin) { const x = opt.rideMax; opt.rideMax = opt.rideMin; opt.rideMin = x; }
     $('#results').innerHTML = '<div class="spinner">Berechne Touren …</div>';
     showTab('results');
     lastNoNeeds = !Object.values(needs).some(v => v > 0);
@@ -299,7 +304,8 @@ function renderResults(r, keep) {
       <div class="apply"><button type="button" class="secondary" data-live="${n}">Live-Verspätungen laden</button><div class="muted" data-livestatus="${n}"></div></div>
       <div class="apply"><button type="button" class="secondary" data-apply="${n}">✓ Diese Tour gefahren: Bedarf abziehen</button></div></details>`;
   }).join('');
-  const hint = lastNoNeeds ? '<div class="card"><b>Hinweis:</b> Es ist noch keine Bedarfsliste importiert. Ohne Bedarf gibt es keine Punkte, deshalb sind die Touren kurz. Bitte unter „Linien &amp; Bedarf“ die Liste einfügen.</div>' : '';
+  const noCtrl = r.tours.every(t => !t.controlCount) ? '<div class="card"><b>Hinweis:</b> In keiner Tour ist eine Kontrollfahrt möglich. Bitte unter „Regeln“ die kürzeste/längste Kontrollfahrt, die Mindest-Halte und ausgeschlossene Linien prüfen, oder dort „Alle Einstellungen zurücksetzen“ drücken.</div>' : '';
+  const hint = noCtrl + (lastNoNeeds ? '<div class="card"><b>Hinweis:</b> Es ist noch keine Bedarfsliste importiert. Ohne Bedarf gibt es keine Punkte, deshalb sind die Touren kurz. Bitte unter „Linien &amp; Bedarf“ die Liste einfügen.</div>' : '');
   const rp = replanPrefix.length ? `<div class="card banner">${esc(replanInfo)}</div>` : '';
   $('#results').innerHTML = rp + hint + html + `<p class="muted">${esc(r.info || '')}</p>`;
 }

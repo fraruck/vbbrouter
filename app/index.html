@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header>
@@ -129,6 +129,7 @@
       </div>
       <p class="muted">SEV-Fahrten zählen getrennt vom Zug-Bedarf und bekommen einen festen Bonus. „automatisch“ = so viel wie ein Zug mit mittlerem Bedarf aus deiner Liste<span id="sevAutoInfo"></span>.</p>
     </div>
+    <button class="secondary" id="resetRules" type="button">Alle Einstellungen zurücksetzen (Bedarfsliste bleibt)</button>
   </section>
 
   <!-- ERGEBNIS -->
@@ -139,6 +140,6 @@
 
 <div id="suggest" class="suggest" hidden></div>
 <script src="vendor/qrcode.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

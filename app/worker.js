@@ -1,4 +1,4 @@
-importScripts('planner.js');
+importScripts('planner.js?v=5');
 let net = null;
 self.onmessage = async e => {
   const m = e.data;

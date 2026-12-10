@@ -1,5 +1,5 @@
 // Offline-Cache: App-Dateien zuerst aus dem Cache, Fahrplandaten bevorzugt frisch aus dem Netz
-const CACHE = 'kontrolltour-v2';
+const CACHE = 'kontrolltour-v3';
 const APP = ['./', 'index.html', 'style.css', 'app.js', 'worker.js', 'planner.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'vendor/qrcode.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(APP)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
