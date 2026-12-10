@@ -73,10 +73,10 @@
     </div>
     <div class="card">
       <h2>Linien</h2>
-      <p class="muted">★ = Wunschlinie (+50 % Punkte), ⛔ = nicht fahren, Min. = Mindestmitfahrzeit in Minuten.</p>
+      <p class="muted">★ = Wunschlinie (+50 % Punkte), ⛔ = nicht fahren, Min. = Mindestmitfahrzeit in Minuten, Halte = mindestens so viele Zwischenhalte (z. B. 1 bei Doppeltraktion, damit du einmal umsteigen kannst).</p>
       <input id="lineFilter" placeholder="Linie suchen …">
       <table class="lines">
-        <thead><tr><th>Linie</th><th>Bedarf</th><th>★</th><th>⛔</th><th>Min.</th></tr></thead>
+        <thead><tr><th>Linie</th><th>Bedarf</th><th>★</th><th>⛔</th><th>Min.</th><th>Halte</th></tr></thead>
         <tbody id="lineRows"></tbody>
       </table>
     </div>
@@ -100,11 +100,13 @@
     </div>
     <div class="card">
       <h2>Punkte</h2>
-      <p class="muted">So wird gerechnet: Jede Kontrollfahrt im Zug bringt 10 bis 50 Punkte, je nach offenem Bedarf der Linie (jede Fahrt senkt den Bedarf um 1). SEV-Busse bekommen einen festen Bonus. Weicht die Fahrzeit von der idealen ab, gibt es pro Minute 3 % weniger. Wartezeit und Verbindungsfahrten ohne Kontrolle kosten Punkte.</p>
+      <p class="muted">So wird gerechnet: Jede Kontrollfahrt im Zug bringt 10 bis 50 Punkte, je nach offenem Bedarf der Linie (jede Fahrt senkt den Bedarf um 1). SEV-Busse bekommen einen festen Bonus. Dazu kommt ein Bonus für jede Kontrollfahrt auf einer Linie mit Bedarf (mehr Bonus = mehr, dafür kürzere Fahrten). Weicht die Fahrzeit von der idealen ab, gibt es pro Minute 1,5 % weniger. Wartezeit und Verbindungsfahrten ohne Kontrolle kosten Punkte.</p>
       <div class="row">
         <label>Abzug pro Wartemin. <input type="number" id="waitPenalty" value="0.5" step="0.1" min="0"></label>
         <label>Abzug pro Min. Verbindungsfahrt <input type="number" id="transportPenalty" value="0.3" step="0.1" min="0"></label>
         <label>Punkte bei Bedarf 0 / negativ / nicht in Liste <input type="number" id="surplusPoints" value="0" step="1" min="0"></label>
+        <label>Bonus je Kontrollfahrt <input type="number" id="rideBonus" value="15" step="1" min="0"></label>
+        <label>Abzug % pro Min. Abweichung <input type="number" id="devPct" value="1.5" step="0.5" min="0"></label>
         <label>Abzug Ausstieg außerhalb VBB <input type="number" id="outPenalty" value="30" step="5" min="0"></label>
         <label>SEV-Bonus pro Fahrt <input type="number" id="sevPoints" value="" min="0" step="1" placeholder="automatisch"></label>
       </div>

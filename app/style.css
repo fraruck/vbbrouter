@@ -37,7 +37,7 @@ label.file input { display: none; }
 table.lines { width: 100%; border-collapse: collapse; margin-top: 8px; }
 table.lines th { text-align: left; font-size: .8rem; color: var(--muted); padding: 4px; }
 table.lines td { padding: 3px 4px; border-top: 1px solid var(--line); }
-table.lines td input[type=number] { width: 70px; padding: 5px; margin: 0; }
+table.lines td input[type=number] { width: 56px; padding: 5px; margin: 0; }
 .badge { display: inline-block; min-width: 46px; text-align: center; font-weight: 700; font-size: .85rem; color: #fff; border-radius: 6px; padding: 2px 6px; background: var(--r); }
 .badge.SEV { background: var(--sev); } .badge.S { background: var(--s); } .badge.walk { background: #888; }
 .tour { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 12px 0; overflow: hidden; }

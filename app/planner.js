@@ -153,7 +153,7 @@
         let base = sevBase;
         if (opt.wish && opt.wish.includes(lineName)) base *= 1.5;
         const dev = Math.abs(minutes - opt.target);
-        const tf = Math.max(0.3, 1 - dev * (opt.devPenalty ?? 0.03));
+        const tf = Math.max(0.3, 1 - dev * (opt.devPenalty ?? 0.015));
         return Math.round(base * tf * 10) / 10;
       },
       // Punkte für eine Kontrollfahrt
@@ -164,7 +164,7 @@
         let base = rem > 0 ? 10 + 40 * Math.min(rem, maxNeed) / maxNeed : (opt.surplusPoints ?? 0);
         if (opt.wish && opt.wish.includes(lineName)) base *= 1.5;
         const dev = Math.abs(minutes - opt.target);
-        const tf = Math.max(0.3, 1 - dev * (opt.devPenalty ?? 0.03));
+        const tf = Math.max(0.3, 1 - dev * (opt.devPenalty ?? 0.015));
         return Math.round(base * tf * 10) / 10;
       },
       wait(min) { return -min * (opt.waitPenalty ?? 0.5); },
@@ -188,6 +188,7 @@
     const maxWait = opt.maxWait ?? 20;
     const rideMin = opt.rideMin ?? 10, rideMax = opt.rideMax ?? 40;
     const minRide = opt.minRide || {};
+    const minStops = opt.minStops || {}; // mind. Zwischenhalte (z. B. Doppeltraktion: 1)
     const scorer = makeScorer(net, opt);
     const vias = (opt.vias || []).filter(v => v.station != null);
     const fullMask = (1 << vias.length) - 1;
@@ -292,9 +293,12 @@
             const mask = viaMask(st, l.mask);
             if (!feasible(st, ta, mask, false)) continue;
             const control = !banned && mode !== 'S' && dur >= minR && dur <= rideMax &&
+              (j - i - 1) >= (minStops[ln] || 0) &&
               (!opt.maxPerLine || (l.counts[ck] || 0) < opt.maxPerLine);
             let pts = !control ? scorer.transport(dur)
               : mode === 'SEV' ? scorer.sev(ln, dur) : scorer.leg(ln, dur, l.counts[ck] || 0);
+            // Bonus je Kontrollfahrt (fördert viele Fahrten); nur auf Linien mit offenem Bedarf bzw. SEV
+            if (control && (mode === 'SEV' || ((opt.needs || {})[ln] || 0) - (l.counts[ck] || 0) > 0 || opt.bonusAll)) pts += opt.rideBonus ?? 15;
             pts += scorer.wait(waitMin);
             if (net.stations[st][3]) pts -= outPenalty; // Ausstieg außerhalb des VBB-Gebiets
             let time = ta, ready = false;

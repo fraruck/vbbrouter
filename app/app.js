@@ -22,7 +22,7 @@ function showTab(t) {
 }
 
 // ---------- Formular speichern ----------
-const fields = ['startTime', 'endTime', 'start', 'end', 'target', 'rideMin', 'rideMax', 'minTransfer', 'maxWait', 'maxPerLine', 'waitPenalty', 'transportPenalty', 'surplusPoints', 'sevPoints', 'outPenalty', 'allowS'];
+const fields = ['startTime', 'endTime', 'start', 'end', 'target', 'rideMin', 'rideMax', 'minTransfer', 'maxWait', 'maxPerLine', 'waitPenalty', 'transportPenalty', 'surplusPoints', 'sevPoints', 'outPenalty', 'rideBonus', 'devPct', 'allowS'];
 for (const f of fields) {
   const el = $('#' + f);
   if (state.form[f] !== undefined) { if (el.type === 'checkbox') el.checked = state.form[f]; else el.value = state.form[f]; }
@@ -71,7 +71,8 @@ function renderLines() {
       <td><input type="number" data-k="need" value="${s.need ?? ''}" placeholder="–"></td>
       <td><input type="checkbox" data-k="wish" ${s.wish ? 'checked' : ''}></td>
       <td><input type="checkbox" data-k="ex" ${s.ex ? 'checked' : ''}></td>
-      <td><input type="number" data-k="min" value="${s.min ?? ''}" placeholder="–" min="0"></td></tr>`;
+      <td><input type="number" data-k="min" value="${s.min ?? ''}" placeholder="–" min="0"></td>
+      <td><input type="number" data-k="stops" value="${s.stops ?? ''}" placeholder="–" min="0"></td></tr>`;
   });
   $('#lineRows').innerHTML = rows.join('');
 }
@@ -191,12 +192,13 @@ $('#planBtn').onclick = () => {
   try {
     const start = st($('#start').value, 'Start');
     const end = $('#end').value.trim() ? st($('#end').value, 'Ende') : start;
-    const needs = {}, wish = [], excluded = [], minRide = {};
+    const needs = {}, wish = [], excluded = [], minRide = {}, minStops = {};
     for (const [n, s] of Object.entries(state.lines)) {
       if (s.need !== undefined && s.need !== null) needs[n] = s.need;
       if (s.wish) wish.push(n);
       if (s.ex) excluded.push(n);
       if (s.min) minRide[n] = s.min;
+      if (s.stops) minStops[n] = s.stops;
     }
     const startTime = hm($('#startTime').value), endTime = hm($('#endTime').value);
     const vias = state.vias.filter(v => v.name && v.name.trim()).map((v, k) => {
@@ -205,12 +207,13 @@ $('#planBtn').onclick = () => {
       return { station: st(v.name, `Zwischenhalt ${k + 1}`), pause: +v.pause || 0, latest };
     });
     const opt = {
-      date: $('#date').value, start, end, startTime, endTime, vias, needs, wish, excluded, minRide,
+      date: $('#date').value, start, end, startTime, endTime, vias, needs, wish, excluded, minRide, minStops,
       target: +$('#target').value, rideMin: +$('#rideMin').value, rideMax: +$('#rideMax').value,
       minTransfer: +$('#minTransfer').value, maxWait: +$('#maxWait').value,
       maxPerLine: +$('#maxPerLine').value || 0, allowS: $('#allowS').checked,
       waitPenalty: +$('#waitPenalty').value, transportPenalty: +$('#transportPenalty').value,
-      surplusPoints: +$('#surplusPoints').value, sevPoints: +$('#sevPoints').value || 0, outPenalty: $('#outPenalty').value === '' ? 30 : +$('#outPenalty').value, results: 5,
+      surplusPoints: +$('#surplusPoints').value, sevPoints: +$('#sevPoints').value || 0, outPenalty: $('#outPenalty').value === '' ? 30 : +$('#outPenalty').value,
+      rideBonus: $('#rideBonus').value === '' ? 15 : +$('#rideBonus').value, devPenalty: ($('#devPct').value === '' ? 1.5 : +$('#devPct').value) / 100, results: 5,
     };
     $('#results').innerHTML = '<div class="spinner">Berechne Touren …</div>';
     showTab('results');
@@ -239,7 +242,7 @@ function renderResults(r) {
         rows += `<div class="leg ${l.control ? '' : 'transport'}"><div class="time">${fmt(l.dep)}–${fmt(l.arr)}</div>
           <div><span class="badge ${l.mode}">${l.mode === 'SEV' ? 'SEV ' : ''}${esc(l.lineName)}</span></div>
           <div class="route">${esc(stations[l.from])} → ${esc(stations[l.to])}${outside[l.to] ? ' <span class="out">außerhalb VBB</span>' : ''}
-          <small>${l.arr - l.dep} Min.${l.mode === 'SEV' ? ' · SEV-Bus' : ''}${l.control ? '' : ' · Verbindungsfahrt'}${l.short ? ' · Zug ' + esc(l.short) : ''} · Ri. ${esc(l.headsign || '')}</small></div>
+          <small>${l.arr - l.dep} Min. · ${l.stops - 1} Zwischenhalte${l.mode === 'SEV' ? ' · SEV-Bus' : ''}${l.control ? '' : ' · Verbindungsfahrt'}${l.short ? ' · Zug ' + esc(l.short) : ''} · Ri. ${esc(l.headsign || '')}</small></div>
           <div class="p ${p < 0 ? 'neg' : ''}">${p > 0 ? '+' : ''}${p}</div></div>`;
       }
       prevArr = l.arr;
@@ -262,7 +265,7 @@ function exportState() {
   const lines = {};
   for (const [n, v] of Object.entries(state.lines)) {
     const o = {};
-    if (v.need != null) o.n = v.need; if (v.wish) o.w = 1; if (v.ex) o.x = 1; if (v.min) o.m = v.min;
+    if (v.need != null) o.n = v.need; if (v.wish) o.w = 1; if (v.ex) o.x = 1; if (v.min) o.m = v.min; if (v.stops) o.s = v.stops;
     if (Object.keys(o).length) lines[n] = o;
   }
   return { v: 1, l: lines, f: state.form, vi: state.vias };
@@ -294,7 +297,7 @@ function checkImportHash(src) {
 $('#importAccept').onclick = () => {
   const d = pendingImport; if (!d) return;
   state.lines = {};
-  for (const [n, o] of Object.entries(d.l || {})) state.lines[n] = { need: o.n, wish: !!o.w, ex: !!o.x, min: o.m };
+  for (const [n, o] of Object.entries(d.l || {})) state.lines[n] = { need: o.n, wish: !!o.w, ex: !!o.x, min: o.m, stops: o.s };
   state.form = d.f || {}; state.vias = d.vi || [];
   save(); location.hash = ''; location.reload();
 };
