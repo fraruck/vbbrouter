@@ -70,3 +70,6 @@ table.lines td input[type=number] { width: 56px; padding: 5px; margin: 0; }
 .missed { padding: 0 14px 6px 114px; } .missed button { background: none; border: 0; padding: 2px 0; color: var(--muted); font-size: .78rem; text-decoration: underline; }
 @media (max-width: 520px) { .missed { padding-left: 80px; } }
 .leg.done { opacity: .45; }
+.lv { font-size: .72rem; border-radius: 4px; padding: 1px 5px; white-space: nowrap; font-weight: 600; }
+.lv.ok { background: #d8f3dc; color: #1b4332; } .lv.warn { background: #fff3bf; color: #7a5b00; } .lv.bad { background: #fde2e4; color: #9d0208; } .lv.grey { background: var(--bg); color: var(--muted); font-weight: 400; }
+.warnrow { background: #fde2e4; color: #9d0208; padding: 6px 14px; font-size: .85rem; font-weight: 600; }

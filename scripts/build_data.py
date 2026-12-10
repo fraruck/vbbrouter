@@ -104,7 +104,12 @@ for name, keys in sorted(by_name.items()):
         idx = len(stations)
         c = g['c'] or (0, 0)
         in_vbb = any(k.startswith(('de:11', 'de:12')) for k in g['k'])
-        stations.append([name, round(c[0], 5), round(c[1], 5)] + ([] if in_vbb else [1]))
+        # VBB-/HAFAS-Stations-ID (z. B. 900470000) für Echtzeitabfragen
+        hid = ''
+        for k in g['k']:
+            m = re.match(r'^de:\d+:(9\d{8})(?::|$)', k)
+            if m: hid = m.group(1); break
+        stations.append([name, round(c[0], 5), round(c[1], 5), 0 if in_vbb else 1, hid])
         for k in g['k']: canon[k] = idx
 
 # ---------- Linien / Muster / Fahrten kodieren ----------

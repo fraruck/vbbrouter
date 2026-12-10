@@ -1,7 +1,7 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const STORE = 'kontrolltour-v1';
-let outside = [], stations = [], stationIdx = new Map(), lineInfo = [], meta = null;
+let hids = [], outside = [], stations = [], stationIdx = new Map(), lineInfo = [], meta = null;
 let state = load();
 const worker = new Worker('worker.js');
 
@@ -120,7 +120,7 @@ $('#needFile').onchange = async e => { const f = e.target.files[0]; if (f) impor
 worker.onmessage = e => {
   const m = e.data;
   if (m.type === 'ready') {
-    meta = m; stations = m.stations; outside = m.outside || [];
+    meta = m; stations = m.stations; outside = m.outside || []; hids = m.hids || [];
     stations.forEach((n, i) => { if (!stationIdx.has(n)) stationIdx.set(n, i); });
     sortedNames = [...stationIdx.keys()].sort((a, b) => a.localeCompare(b, 'de'));
     const names = new Map();
@@ -247,8 +247,10 @@ function replan(tourIdx, legIdx) {
   window.scrollTo(0, 0);
   worker.postMessage({ type: 'plan', opt });
 }
-function renderResults(r) {
-  if (replanPrefix.length) r.tours = r.tours.map(t => {
+function renderResults(r, keep) {
+  if (!keep) { lastResult = r; clearInterval(liveTimer); liveTour = -1; }
+  if (keep) { r = { tours: shownTours, info: r.info, sevBase: r.sevBase, _kept: true }; }
+  if (replanPrefix.length && !r._kept) r.tours = r.tours.map(t => {
     const legs = replanPrefix.map(l => Object.assign({}, l, { done: true })).concat(t.legs);
     const ctrl = legs.filter(l => l.control);
     return Object.assign({}, t, { legs, start: legs[0].dep,
@@ -264,6 +266,7 @@ function renderResults(r) {
   const html = r.tours.map((t, n) => {
     let rows = '', prevArr = null;
     t.legs.forEach((l, li) => {
+      rows += transferWarn(t.legs[li - 1], l);
       if (prevArr != null && l.dep - prevArr > 0) rows += `<div class="wait">${l.dep - prevArr} Min. Aufenthalt in ${esc(stations[l.from])}</div>`;
       if (l.walk) {
         rows += `<div class="leg transport"><div class="time">${fmt(l.dep)}–${fmt(l.arr)}</div><div><span class="badge walk">Fuß</span></div>
@@ -272,7 +275,7 @@ function renderResults(r) {
         const p = l.points;
         rows += `<div class="leg ${l.control ? '' : 'transport'} ${l.done ? 'done' : ''}"><div class="time">${fmt(l.dep)}–${fmt(l.arr)}</div>
           <div><span class="badge ${l.mode}">${l.mode === 'SEV' ? 'SEV ' : ''}${esc(l.lineName)}</span></div>
-          <div class="route">${esc(stations[l.from])} → ${esc(stations[l.to])}${outside[l.to] ? ' <span class="out">außerhalb VBB</span>' : ''}
+          <div class="route">${esc(stations[l.from])} → ${esc(stations[l.to])}${outside[l.to] ? ' <span class="out">außerhalb VBB</span>' : ''}${liveBadge(l)}
           <small>${l.arr - l.dep} Min. · ${l.stops - 1} Zwischenhalte${l.mode === 'SEV' ? ' · SEV-Bus' : ''}${l.control ? '' : (l.sameBlock ? ' · Zug schon kontrolliert (gleicher Umlauf)' : ' · Verbindungsfahrt')}${l.short ? ' · Zug ' + esc(l.short) : ''} · Ri. ${esc(l.headsign || '')}</small></div>
           <div class="p ${p < 0 ? 'neg' : ''}">${p > 0 ? '+' : ''}${p}</div></div>`;
         if (!l.done) rows += `<div class="missed"><button type="button" data-replan="${n},${li}">Verpasst? Ab hier neu planen</button></div>`;
@@ -280,10 +283,11 @@ function renderResults(r) {
       prevArr = l.arr;
     });
     const chips = [...new Set(t.legs.filter(l => l.control).map(l => l.mode + '|' + l.lineName))].map(k => { const [m, n] = k.split('|'); return `<span class="badge ${m}">${m === 'SEV' ? 'SEV ' : ''}${esc(n)}</span>`; }).join('');
-    return `<details class="tour" ${n === 0 ? 'open' : ''}><summary>
+    return `<details class="tour" ${(keep ? openSet.has(n) : n === 0) ? 'open' : ''}><summary>
       <div class="head"><div><b>Vorschlag ${n + 1}</b> · ${fmt(t.start)}–${fmt(t.end)}</div><div class="pts">${t.score} P</div></div>
       <div class="muted">${t.controlCount} Kontrollfahrten · ${t.controlMinutes} Min. kontrolliert · Ø ${Math.round(t.controlMinutes / Math.max(1, t.controlCount))} Min.</div>
       <div class="chips">${chips}</div></summary>${rows}
+      <div class="apply"><button type="button" class="secondary" data-live="${n}">Live-Verspätungen laden</button><div class="muted" data-livestatus="${n}"></div></div>
       <div class="apply"><button type="button" class="secondary" data-apply="${n}">✓ Diese Tour gefahren: Bedarf abziehen</button></div></details>`;
   }).join('');
   const hint = lastNoNeeds ? '<div class="card"><b>Hinweis:</b> Es ist noch keine Bedarfsliste importiert. Ohne Bedarf gibt es keine Punkte, deshalb sind die Touren kurz. Bitte unter „Linien &amp; Bedarf“ die Liste einfügen.</div>' : '';
@@ -361,6 +365,7 @@ function undoApply() {
 }
 $('#results').addEventListener('click', e => {
   const b = e.target.closest('[data-apply]'); if (b) applyTour(+b.dataset.apply);
+  const lb = e.target.closest('[data-live]'); if (lb) loadLive(+lb.dataset.live);
   const rb = e.target.closest('[data-replan]'); if (rb) { const [ti, li] = rb.dataset.replan.split(',').map(Number); replan(ti, li); }
 });
 let toastTimer;
@@ -370,6 +375,82 @@ function toast(msg, undo) {
   t.hidden = false;
   if (undo) $('#undoBtn').onclick = undoApply;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
+}
+
+// ---------- Live-Verspätungen (v6.vbb.transport.rest, freie Community-Schnittstelle) ----------
+const RT = 'https://v6.vbb.transport.rest';
+const tripCache = new Map();
+let liveTimer = null, liveTour = -1;
+function legDate(min) { const d = new Date(lastOpt.date + 'T00:00:00'); d.setMinutes(d.getMinutes() + min); return d; }
+const normLine = x => String(x || '').toUpperCase().replace(/SEV|BUS|\s/g, '');
+async function rtGet(path) {
+  const r = await fetch(RT + path); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json();
+}
+async function liveForLeg(l) {
+  const from = hids[l.from]; if (!from) return null;
+  const when = legDate(l.dep - 2).toISOString();
+  const prod = l.mode === 'S' ? '' : '&suburban=false&subway=false&tram=false&ferry=false' + (l.mode === 'SEV' ? '' : '&bus=false');
+  const d = await rtGet(`/stops/${from}/departures?when=${encodeURIComponent(when)}&duration=6&results=40&remarks=false${prod}`);
+  const plan = legDate(l.dep).getTime(), want = normLine(l.lineName);
+  const cands = (d.departures || []).filter(x => Math.abs(Date.parse(x.plannedWhen) - plan) < 60000);
+  const dep = cands.find(x => normLine(x.line && x.line.name) === want) || cands.find(x => normLine(x.line && x.line.name).includes(want)) || (cands.length === 1 ? cands[0] : null);
+  if (!dep) return { unknown: true };
+  const res = { depDelay: dep.delay == null ? null : Math.round(dep.delay / 60), cancelled: !!dep.cancelled, platform: dep.platform || dep.plannedPlatform || '' };
+  try {
+    let trip = tripCache.get(dep.tripId);
+    if (!trip) { trip = (await rtGet(`/trips/${encodeURIComponent(dep.tripId)}?stopovers=true&remarks=false`)).trip; tripCache.set(dep.tripId, trip); }
+    const toId = hids[l.to], toName = stations[l.to];
+    const so = (trip.stopovers || []).find(x => (toId && x.stop && x.stop.id === toId) || (x.stop && x.stop.name === toName));
+    if (so) { res.arrDelay = so.arrivalDelay == null ? null : Math.round(so.arrivalDelay / 60); if (so.cancelled) res.arrCancelled = true; }
+  } catch {}
+  return res;
+}
+async function loadLive(n) {
+  const t = shownTours[n]; if (!t || !lastOpt) return;
+  liveTour = n;
+  const nowMs = Date.now();
+  const legs = t.legs.filter(l => !l.walk && !l.done && legDate(l.arr).getTime() > nowMs - 5 * 60000 && legDate(l.dep).getTime() < nowMs + 4 * 3600000);
+  const box = document.querySelector(`[data-livestatus="${n}"]`);
+  if (!legs.length) { if (box) box.textContent = 'Live-Daten gibt es nur für Fahrten in den nächsten 4 Stunden.'; return; }
+  if (box) box.textContent = 'Lade Live-Daten …';
+  let ok = 0, fail = 0;
+  for (let i = 0; i < legs.length; i += 3) {
+    await Promise.all(legs.slice(i, i + 3).map(async l => {
+      try { l.live = await liveForLeg(l); if (l.live && !l.live.unknown) ok++; } catch { fail++; }
+    }));
+  }
+  rerender();
+  const b2 = document.querySelector(`[data-livestatus="${n}"]`);
+  if (b2) b2.textContent = fail && !ok ? 'Live-Daten gerade nicht erreichbar. Es gelten die Fahrplanzeiten.' : `Live-Stand ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · aktualisiert automatisch`;
+  clearInterval(liveTimer);
+  liveTimer = setInterval(() => { if (document.visibilityState === 'visible' && liveTour === n) loadLive(n); }, 120000);
+}
+function liveBadge(l) {
+  const v = l.live; if (!v) return '';
+  if (v.unknown) return ' <span class="lv grey">keine Live-Daten</span>';
+  if (v.cancelled || v.arrCancelled) return ' <span class="lv bad">fällt aus</span>';
+  const d = v.depDelay;
+  const s = d == null ? '' : d <= 0 ? '<span class="lv ok">pünktlich</span>' : `<span class="lv ${d >= 5 ? 'bad' : 'warn'}">+${d}</span>`;
+  const a = v.arrDelay != null && v.arrDelay !== d ? ` <span class="lv ${v.arrDelay >= 5 ? 'bad' : v.arrDelay > 0 ? 'warn' : 'ok'}">an ${v.arrDelay > 0 ? '+' + v.arrDelay : 'pünktl.'}</span>` : '';
+  return ' ' + s + a + (v.platform ? ` <span class="lv grey">Gl. ${esc(v.platform)}</span>` : '');
+}
+function transferWarn(prev, l) {
+  if (!prev || !l || prev.walk || l.walk || (!prev.live && !l.live)) return '';
+  const arr = prev.arr + ((prev.live && prev.live.arrDelay) || (prev.live && prev.live.depDelay) || 0);
+  const dep = l.dep + ((l.live && l.live.depDelay) || 0);
+  const need = lastOpt.minTransfer ?? 3;
+  if (l.live && l.live.cancelled) return `<div class="warnrow">⚠ Diese Fahrt fällt aus. Tipp: „Ab hier neu planen“.</div>`;
+  const gap = dep - arr;
+  if (gap < 0) return `<div class="warnrow">⚠ Anschluss nicht erreichbar (${-gap} Min. zu spät). Tipp: „Ab hier neu planen“ bei der nächsten Fahrt.</div>`;
+  if (gap < need) return `<div class="warnrow">⚠ Umstieg knapp: nur ${gap} Min. statt ${l.dep - prev.arr}. Tipp: „Ab hier neu planen“, falls es nicht klappt.</div>`;
+  return '';
+}
+let lastResult = null;
+let openSet = new Set([0]);
+function rerender() {
+  if (!lastResult) return;
+  openSet = new Set([...document.querySelectorAll('#results details.tour')].map((d, i) => d.open ? i : -1).filter(i => i >= 0));
+  const y = window.scrollY; renderResults(lastResult, true); window.scrollTo(0, y);
 }
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
