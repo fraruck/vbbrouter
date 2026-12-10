@@ -183,7 +183,7 @@
     // SEV-Bonus: automatisch so viel wie ein Zug mit mittlerem (Median-)Bedarf
     const sorted = vals.slice().sort((a, b) => a - b);
     const median = sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : maxNeed / 2;
-    const sevAuto = opt.flatMode ? 30 : 10 + 40 * median / maxNeed;
+    const sevAuto = (opt.flatMode || opt.pointMode === 'flat' || opt.pointMode === 'high') ? 30 : 10 + 40 * median / maxNeed;
     const sevBase = opt.sevPoints > 0 ? opt.sevPoints : sevAuto;
     return {
       sevBase: Math.round(sevBase),
@@ -201,7 +201,8 @@
         if (need === undefined) need = opt.unknownNeed ?? 0;
         const rem = need - alreadyRidden;
         let base = rem > 0
-          ? (opt.flatMode ? 30 : 10 + 40 * Math.min(rem, maxNeed) / maxNeed)
+          ? (opt.pointMode === 'high' ? 30 + (rem >= (opt.highThreshold ?? 7) ? (opt.highBonus ?? 20) : 0)
+            : (opt.flatMode || opt.pointMode === 'flat') ? 30 : 10 + 40 * Math.min(rem, maxNeed) / maxNeed)
           : (opt.surplusPoints ?? 0);
         if (opt.wish && opt.wish.includes(lineName)) base *= 1.5;
         const dev = Math.max(0, Math.abs(minutes - opt.target) - (opt.tolerance ?? 5));
@@ -329,7 +330,8 @@
           const banned = opt._banned && opt._banned.has(a.key);
           const t = a.t, ln = lineName(t.line), mode = lineMode(t.line);
           const ck = mode === 'SEV' ? 'SEV ' + ln : ln; // SEV zählt getrennt vom Zug
-          const waitMin = td - l.time; // auch Warten zu Dienstbeginn zählt
+          // Warten zu Dienstbeginn zählt nicht (Dienstbeginn wählt man selbst), nur beim Neuplanen unterwegs
+          const waitMin = (l === startLabel && !opt.penalizeStartWait) ? 0 : td - l.time;
           const minR = Math.max(minRide[ln] ?? 0, rideMin);
           for (let j = i + 1; j < t.stations.length; j++) {
             const ta = t.arr[j] + a.off;

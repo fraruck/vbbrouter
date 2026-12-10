@@ -22,13 +22,22 @@ function showTab(t) {
 }
 
 // ---------- Formular speichern ----------
-const fields = ['startTime', 'endTime', 'start', 'end', 'target', 'rideMin', 'rideMax', 'minTransfer', 'maxWait', 'maxPerLine', 'waitPenalty', 'transportPenalty', 'surplusPoints', 'sevPoints', 'outPenalty', 'rideBonus', 'devPct', 'oncePerBlock', 'maxTurn', 'pointMode', 'transportLegPenalty', 'boardPenalty', 'allowS'];
+const fields = ['startTime', 'endTime', 'start', 'end', 'target', 'rideMin', 'rideMax', 'minTransfer', 'maxWait', 'maxPerLine', 'waitPenalty', 'transportPenalty', 'surplusPoints', 'sevPoints', 'outPenalty', 'rideBonus', 'devPct', 'oncePerBlock', 'maxTurn', 'pointMode', 'highThreshold', 'highBonus', 'transportLegPenalty', 'boardPenalty', 'allowS'];
 for (const f of fields) {
   const el = $('#' + f);
   if (state.form[f] !== undefined) { if (el.type === 'checkbox') el.checked = state.form[f]; else el.value = state.form[f]; }
   el.addEventListener('change', () => { state.form[f] = el.type === 'checkbox' ? el.checked : el.value; save(); });
 }
 $('#date').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+// ---------- Punkte-Modus ----------
+const MODE_INFO = {
+  need: 'Kontrollfahrt = 10 bis 50 Punkte, je höher der offene Bedarf der Linie, desto mehr.',
+  flat: 'Jede Linie mit Bedarf über 0 gibt 30 Punkte. Bedarf 0 oder weniger gibt nichts.',
+  high: 'Jede Linie mit Bedarf über 0 gibt 30 Punkte, Linien mit hohem Bedarf bekommen den Bonus obendrauf (alle gleich viel). Bedarf 0 oder weniger gibt nichts.',
+};
+function updateMode() { const m = $('#pointMode').value; $('#highRow').hidden = m !== 'high'; $('#modeInfo').textContent = MODE_INFO[m] + ' Jede Fahrt zählt den Bedarf um 1 runter.'; }
+$('#pointMode').addEventListener('change', updateMode); updateMode();
 
 // ---------- Zwischenhalte ----------
 function renderVias() {
@@ -214,7 +223,7 @@ $('#planBtn').onclick = () => {
       waitPenalty: +$('#waitPenalty').value, transportPenalty: +$('#transportPenalty').value,
       surplusPoints: +$('#surplusPoints').value, sevPoints: +$('#sevPoints').value || 0, outPenalty: $('#outPenalty').value === '' ? 30 : +$('#outPenalty').value,
       rideBonus: $('#rideBonus').value === '' ? 15 : +$('#rideBonus').value, devPenalty: ($('#devPct').value === '' ? 2 : +$('#devPct').value) / 100,
-      transportLegPenalty: $('#transportLegPenalty').value === '' ? 8 : +$('#transportLegPenalty').value, boardPenalty: $('#boardPenalty').value === '' ? 2 : +$('#boardPenalty').value, flatMode: $('#pointMode').value === 'flat', oncePerBlock: $('#oncePerBlock').checked, maxTurn: +$('#maxTurn').value || 45, results: 5,
+      transportLegPenalty: $('#transportLegPenalty').value === '' ? 8 : +$('#transportLegPenalty').value, boardPenalty: $('#boardPenalty').value === '' ? 2 : +$('#boardPenalty').value, pointMode: $('#pointMode').value, highThreshold: +$('#highThreshold').value || 7, highBonus: $('#highBonus').value === '' ? 20 : +$('#highBonus').value, oncePerBlock: $('#oncePerBlock').checked, maxTurn: +$('#maxTurn').value || 45, results: 5,
     };
     $('#results').innerHTML = '<div class="spinner">Berechne Touren …</div>';
     showTab('results');
@@ -239,7 +248,7 @@ function replan(tourIdx, legIdx) {
   const visited = new Set(prefix.map(l => l.to));
   const opt = Object.assign({}, lastOpt, {
     start: leg.from, startTime: time, windowStart: lastOpt.windowStart ?? lastOpt.startTime,
-    initialCounts: counts, doneKeys, vias: lastOpt.vias.filter(v => !visited.has(v.station)), startWait: 120,
+    initialCounts: counts, doneKeys, penalizeStartWait: true, vias: lastOpt.vias.filter(v => !visited.has(v.station)), startWait: 120,
   });
   replanPrefix = prefix;
   replanInfo = `Neu geplant ab ${stations[leg.from]} um ${fmt(time)}. Grau = schon gefahren.`;

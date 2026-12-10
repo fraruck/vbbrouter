@@ -42,6 +42,18 @@
       </div>
       <label>Start <input id="start" class="station" placeholder="z. B. Cottbus, Hauptbahnhof" autocomplete="off"></label>
       <label>Ende <input id="end" class="station" placeholder="leer = wie Start" autocomplete="off"></label>
+      <label>Punkte-Modus
+        <select id="pointMode">
+          <option value="need">Nach Bedarf: mehr Bedarf = mehr Punkte</option>
+          <option value="flat">Gleich: jede Linie mit Bedarf gleich viele Punkte</option>
+          <option value="high">Hoher Bedarf: gleich, aber Bonus ab hohem Bedarf</option>
+        </select>
+      </label>
+      <div class="row" id="highRow" hidden>
+        <label>Hoher Bedarf ab <input type="number" id="highThreshold" value="7" min="1"></label>
+        <label>Bonus dafür <input type="number" id="highBonus" value="20" min="0" step="5"></label>
+      </div>
+      <p class="muted" id="modeInfo"></p>
       <div id="vias"></div>
       <button class="secondary" id="addVia" type="button">+ Zwischenhalt / Pause</button>
     </div>
@@ -103,13 +115,6 @@
     </div>
     <div class="card">
       <h2>Punkte</h2>
-      <label>Punkte-Modus
-        <select id="pointMode">
-          <option value="need">Nach Bedarf: mehr Bedarf = mehr Punkte</option>
-          <option value="flat">Gleich: jede Linie mit Bedarf gibt gleich viele Punkte</option>
-        </select>
-      </label>
-      <p class="muted">Im Modus „Gleich“ gibt jede Fahrt auf einer Linie mit Bedarf über 0 genau 30 Punkte (plus Bonus). Linien mit Bedarf 0 oder weniger geben nichts. Auch hier zählt jede Fahrt den Bedarf um 1 runter.</p>
       <p class="muted">So wird gerechnet: Jede Kontrollfahrt im Zug bringt 10 bis 50 Punkte je nach offenem Bedarf (jede Fahrt senkt den Bedarf um 1), dazu einen Bonus je Kontrollfahrt. SEV-Busse bekommen einen festen Bonus. Bis 5 Minuten Abweichung von der idealen Fahrzeit gibt es keinen Abzug, danach 2 % pro Minute. Jede Minute Warten oder Verbindungsfahrt kostet 1 Punkt, jede Verbindungsfahrt zusätzlich 8, jeder Umstieg 2, zwei Verbindungsfahrten direkt hintereinander nochmal 15. Fährt an einem Bahnhof innerhalb der Wartezeit nichts, schaut die App trotzdem auf die nächsten Abfahrten.</p>
       <div class="row">
         <label>Abzug pro Wartemin. <input type="number" id="waitPenalty" value="1" step="0.1" min="0"></label>
