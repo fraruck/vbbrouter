@@ -130,7 +130,7 @@ worker.postMessage({ type: 'init', url: 'data/data.json' });
 
 // ---------- Haltestellen-Suche (eigene Vorschlagsliste, klappt auch am Handy) ----------
 let sortedNames = [];
-const norm = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const norm = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]/g, ' ').replace(/\bhbf\b/g, 'hauptbahnhof').replace(/\bbhf\b/g, 'bahnhof').replace(/\s+/g, ' ').trim();
 const normCache = new Map();
 function matches(q) {
   const words = norm(q).split(' ').filter(Boolean);
@@ -209,6 +209,7 @@ $('#planBtn').onclick = () => {
 
 let lastNoNeeds = false;
 function renderResults(r) {
+  shownTours = r.tours;
   if (r.sevBase != null) $('#sevAutoInfo').textContent = ` (aktuell ${r.sevBase} Punkte)`;
   if (!r.tours.length) {
     $('#results').innerHTML = `<div class="card"><b>Keine passende Tour gefunden.</b><p class="muted">Tipps: Dienstzeit prüfen, Wartezeit erhöhen, weniger Linien ausschließen oder S-Bahn erlauben. (${esc(r.info || '')})</p></div>`;
@@ -235,10 +236,91 @@ function renderResults(r) {
     return `<details class="tour" ${n === 0 ? 'open' : ''}><summary>
       <div class="head"><div><b>Vorschlag ${n + 1}</b> · ${fmt(t.start)}–${fmt(t.end)}</div><div class="pts">${t.score} P</div></div>
       <div class="muted">${t.controlCount} Kontrollfahrten · ${t.controlMinutes} Min. kontrolliert · Ø ${Math.round(t.controlMinutes / Math.max(1, t.controlCount))} Min.</div>
-      <div class="chips">${chips}</div></summary>${rows}</details>`;
+      <div class="chips">${chips}</div></summary>${rows}
+      <div class="apply"><button type="button" class="secondary" data-apply="${n}">✓ Diese Tour gefahren: Bedarf abziehen</button></div></details>`;
   }).join('');
   const hint = lastNoNeeds ? '<div class="card"><b>Hinweis:</b> Es ist noch keine Bedarfsliste importiert. Ohne Bedarf gibt es keine Punkte, deshalb sind die Touren kurz. Bitte unter „Linien &amp; Bedarf“ die Liste einfügen.</div>' : '';
   $('#results').innerHTML = hint + html + `<p class="muted">${esc(r.info || '')}</p>`;
+}
+
+// ---------- Übertragen auf anderes Gerät ----------
+function b64url(str) { return btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function unb64url(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); return new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0))); }
+function exportState() {
+  const lines = {};
+  for (const [n, v] of Object.entries(state.lines)) {
+    const o = {};
+    if (v.need != null) o.n = v.need; if (v.wish) o.w = 1; if (v.ex) o.x = 1; if (v.min) o.m = v.min;
+    if (Object.keys(o).length) lines[n] = o;
+  }
+  return { v: 1, l: lines, f: state.form, vi: state.vias };
+}
+$('#makeTransfer').onclick = () => {
+  const link = location.origin + location.pathname + '#import=' + b64url(JSON.stringify(exportState()));
+  $('#transferLink').value = link;
+  try {
+    const q = qrcode(0, 'L'); q.addData(link); q.make();
+    $('#qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+  } catch { $('#qr').textContent = 'QR-Code zu groß, bitte den Link verwenden.'; }
+  $('#transferBox').hidden = false;
+};
+$('#copyLink').onclick = async () => {
+  try { await navigator.clipboard.writeText($('#transferLink').value); toast('Link kopiert'); }
+  catch { $('#transferLink').select(); toast('Bitte Link markieren und kopieren'); }
+};
+let pendingImport = null;
+function checkImportHash(src) {
+  const m = (src || location.hash).match(/#import=([\w-]+)/);
+  if (!m) return;
+  try {
+    pendingImport = JSON.parse(unb64url(m[1]));
+    const n = Object.values(pendingImport.l || {}).filter(x => x.n != null).length;
+    $('#importBannerText').textContent = `${n} Linien mit Bedarf und deine Einstellungen. Übernehmen ersetzt die Daten auf diesem Gerät.`;
+    $('#importBanner').hidden = false;
+  } catch { toast('Link konnte nicht gelesen werden'); }
+}
+$('#importAccept').onclick = () => {
+  const d = pendingImport; if (!d) return;
+  state.lines = {};
+  for (const [n, o] of Object.entries(d.l || {})) state.lines[n] = { need: o.n, wish: !!o.w, ex: !!o.x, min: o.m };
+  state.form = d.f || {}; state.vias = d.vi || [];
+  save(); location.hash = ''; location.reload();
+};
+$('#importReject').onclick = () => { $('#importBanner').hidden = true; history.replaceState(null, '', location.pathname); };
+checkImportHash();
+$('#usePasteLink').onclick = () => { const v = $('#pasteLink').value; const i = v.indexOf('#import='); if (i < 0) return toast('Kein gültiger Link'); checkImportHash(v.slice(i)); window.scrollTo(0, 0); };
+
+// ---------- Gefahrene Tour vom Bedarf abziehen ----------
+let shownTours = [];
+function applyTour(n) {
+  const t = shownTours[n]; if (!t) return;
+  const used = {};
+  for (const l of t.legs) if (l.control && l.mode === 'R') used[l.lineName] = (used[l.lineName] || 0) + 1;
+  const before = {};
+  for (const [ln, c] of Object.entries(used)) {
+    const s = state.lines[ln] = state.lines[ln] || {};
+    before[ln] = s.need;
+    if (s.need != null) s.need -= c;
+  }
+  state.undo = before; save(); renderLines();
+  const txt = Object.entries(used).map(([ln, c]) => `${ln} −${c}`).join(', ');
+  toast(`Bedarf aktualisiert: ${txt || 'keine Zuglinien'}`, true);
+}
+function undoApply() {
+  if (!state.undo) return;
+  for (const [ln, v] of Object.entries(state.undo)) if (state.lines[ln]) state.lines[ln].need = v;
+  state.undo = null; save(); renderLines(); toast('Rückgängig gemacht');
+}
+$('#results').addEventListener('click', e => {
+  const b = e.target.closest('[data-apply]'); if (b) applyTour(+b.dataset.apply);
+});
+let toastTimer;
+function toast(msg, undo) {
+  const t = $('#toast');
+  t.innerHTML = esc(msg) + (undo ? ' <button type="button" id="undoBtn">Rückgängig</button>' : '');
+  t.hidden = false;
+  if (undo) $('#undoBtn').onclick = undoApply;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
 }
 
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
