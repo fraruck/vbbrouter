@@ -80,3 +80,18 @@ table.lines td input[type=number] { width: 56px; padding: 5px; margin: 0; }
 .blocked { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; } .blocked summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .blk { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); } .blk small { display: block; }
 .worktime { font-weight: 600; margin-bottom: 2px; }
+
+.tablewrap { overflow-x: auto; }
+table.saved { width: 100%; border-collapse: collapse; font-size: .88rem; }
+table.saved th, table.saved td { padding-left: 3px !important; padding-right: 3px !important; }
+table.saved th { text-align: left; font-size: .75rem; color: var(--muted); padding: 6px 4px; white-space: normal; }
+table.saved th.sortable { cursor: pointer; user-select: none; }
+table.saved td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; font-variant-numeric: tabular-nums; }
+table.saved tbody tr { cursor: pointer; }
+table.saved tbody tr:hover { background: rgba(127,127,127,.08); }
+table.saved td.best { color: #1f9d55; font-weight: 700; }
+.badge.sm { font-size: .7rem; padding: 1px 5px; margin: 2px 2px 0 0; }
+button.danger { color: #c0392b; }
+table.saved tr.namerow td { border-top: 2px solid var(--line); padding-top: 10px; padding-bottom: 0; }
+table.saved tr.namerow + tr td { border-top: 0; }
+.linkbtn { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }

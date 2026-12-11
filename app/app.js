@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const STORE = 'kontrolltour-v1';
 let hids = [], outside = [], stations = [], stationIdx = new Map(), lineInfo = [], meta = null;
 let state = load();
-const worker = new Worker('worker.js?v=15');
+const worker = new Worker('worker.js?v=16');
 
 function load() {
   try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; }
@@ -342,7 +342,7 @@ function renderResults(r, keep) {
       <div class="apply row"><button type="button" class="secondary" data-exportcopy="${n}">📋 Fahrten kopieren</button><button type="button" class="secondary" data-exportfile="${n}">💾 Als Datei</button></div>
       <div class="apply" style="padding-top:0"><textarea data-exporttext="${n}" rows="6" hidden></textarea></div>
       <div class="apply"><button type="button" class="secondary" data-live="${n}">Live-Verspätungen laden</button><div class="muted" data-livestatus="${n}"></div></div>
-      <div class="apply"><button type="button" class="secondary" data-apply="${n}">✓ Diese Tour gefahren: Bedarf abziehen</button></div></details>`;
+      <div class="apply"><button type="button" data-savetour="${n}">⭐ Tour speichern</button></div></details>`;
   }).join('');
   const noCtrl = r.tours.every(t => !t.controlCount) ? '<div class="card"><b>Hinweis:</b> In keiner Tour ist eine Kontrollfahrt möglich. Bitte unter „Regeln“ die kürzeste/längste Kontrollfahrt, die Mindest-Halte und ausgeschlossene Linien prüfen, oder dort „Alle Einstellungen zurücksetzen“ drücken.</div>' : '';
   const rw = rulesWarning ? `<div class="card warncard"><b>Achtung, Regeln prüfen:</b> ${esc(rulesWarning)} <button type="button" class="secondary" onclick="showTab('rules')">Zu den Regeln</button></div>` : '';
@@ -400,27 +400,88 @@ $('#usePasteLink').onclick = () => { const v = $('#pasteLink').value; const i = 
 
 // ---------- Gefahrene Tour vom Bedarf abziehen ----------
 let shownTours = [];
-function applyTour(n) {
-  const t = shownTours[n]; if (!t) return;
-  const used = {};
-  for (const l of t.legs) if (l.control && l.mode === 'R') used[l.lineName] = (used[l.lineName] || 0) + 1;
-  const before = {};
-  for (const [ln, c] of Object.entries(used)) {
-    const s = state.lines[ln] = state.lines[ln] || {};
-    before[ln] = s.need;
-    if (s.need != null) s.need -= c;
-  }
-  state.undo = before; save(); renderLines();
-  const txt = Object.entries(used).map(([ln, c]) => `${ln} −${c}`).join(', ');
-  toast(`Bedarf aktualisiert: ${txt || 'keine Zuglinien'}`, true);
+const MODE_NAMES = { need: 'Nach Bedarf', flat: 'Gleich', high: 'Hoher Bedarf' };
+state.saved = state.saved || [];
+function saveTour(n) {
+  const t = shownTours[n]; if (!t || !lastOpt) return;
+  const legs = t.legs.map(l => l.walk
+    ? { w: 1, f: stations[l.from], t: stations[l.to], d: l.dep, a: l.arr }
+    : { f: stations[l.from], t: stations[l.to], d: l.dep, a: l.arr, ln: l.lineName, m: l.mode, c: l.control ? 1 : 0, p: l.points, nr: l.short || '', h: l.high ? 1 : 0, nl: l.needLeft, st: l.stops });
+  const dt = new Date(lastOpt.date + 'T00:00:00');
+  const name = `${dt.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })} ${shortName(stations[t.legs[0].from])} ${fmt(t.start)}`;
+  state.saved.unshift({ id: Date.now().toString(36), at: Date.now(), date: lastOpt.date, name, mode: $('#pointMode').value,
+    score: t.score, start: t.start, end: t.end, cc: t.controlCount, cm: t.controlMinutes, legs });
+  save(); renderSaved();
+  toast(`Gespeichert als „${name}“ (Tab „Gespeichert“)`);
 }
-function undoApply() {
-  if (!state.undo) return;
-  for (const [ln, v] of Object.entries(state.undo)) if (state.lines[ln]) state.lines[ln].need = v;
-  state.undo = null; save(); renderLines(); toast('Rückgängig gemacht');
+function savedStats(s) {
+  const rides = s.legs.filter(l => !l.w);
+  const trans = rides.filter(l => !l.c);
+  const wait = s.legs.reduce((acc, l, i) => acc + (i ? Math.max(0, l.d - s.legs[i - 1].a) : 0), 0);
+  return { work: s.end - s.start, cc: s.cc, cm: s.cm, avg: Math.round(s.cm / Math.max(1, s.cc)), score: s.score,
+    trans: trans.length, transMin: trans.reduce((a, l) => a + l.a - l.d, 0), wait,
+    lines: [...new Set(rides.filter(l => l.c).map(l => (l.m === 'SEV' ? 'SEV ' : '') + l.ln))] };
 }
+let savedSort = { k: 'at', dir: -1 };
+const SAVED_COLS = [
+  ['work', 'Arbeits\u00adzeit', 0], ['cc', 'Kontroll\u00adfahrten', 1], ['cm', 'Min. kontr.', 1], ['avg', 'Ø Fahrt', 0],
+  ['trans', 'Verb.-fahrten', -1], ['wait', 'Warten', -1], ['score', 'Punkte', 1],
+];
+function renderSaved() {
+  const box = $('#savedList'); if (!box) return;
+  $('#savedCount').textContent = state.saved.length ? ` (${state.saved.length})` : '';
+  if (!state.saved.length) { box.innerHTML = '<p class="muted">Noch keine Touren gespeichert. Im Ergebnis bei einer Tour auf „⭐ Tour speichern“ tippen.</p>'; return; }
+  const rows = state.saved.map((s, i) => ({ s, i, st: savedStats(s) }));
+  const k = savedSort.k;
+  rows.sort((x, y) => { const vx = k === 'at' ? x.s.at : x.st[k], vy = k === 'at' ? y.s.at : y.st[k];
+    return (vx < vy ? -1 : vx > vy ? 1 : 0) * savedSort.dir; });
+  // bester Wert je Spalte hervorheben
+  const best = {};
+  for (const [c, , good] of SAVED_COLS) if (good) { const vals = rows.map(r => r.st[c]); best[c] = good > 0 ? Math.max(...vals) : Math.min(...vals); }
+  const head = SAVED_COLS.map(([c, label]) => `<th data-sortsaved="${c}" class="sortable">${label}${savedSort.k === c ? (savedSort.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('');
+  const body = rows.map(({ s, i, st }) => {
+    const cell = (c, txt) => `<td class="${best[c] === st[c] && rows.length > 1 ? 'best' : ''}">${txt}</td>`;
+    return `<tr class="namerow" data-savedrow="${i}"><td colspan="${SAVED_COLS.length}"><b>${esc(s.name)}</b> <small class="muted">${esc(MODE_NAMES[s.mode] || '')} · ${fmt(s.start)}–${fmt(s.end)}</small> ${st.lines.map(x => `<span class="badge ${x.startsWith('SEV') ? 'SEV' : 'R'} sm">${esc(x)}</span>`).join('')}</td></tr>
+      <tr data-savedrow="${i}"><td>${Math.floor(st.work / 60)}:${String(st.work % 60).padStart(2, '0')}</td>${cell('cc', st.cc)}${cell('cm', st.cm)}<td>${st.avg}</td>${cell('trans', st.trans + (st.transMin ? ` <small class="muted">(${st.transMin}′)</small>` : ''))}${cell('wait', st.wait + '′')}${cell('score', st.score)}</tr>`;
+  }).join('');
+  box.innerHTML = `<div class="tablewrap"><table class="saved"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    <p class="muted"><button type="button" class="linkbtn" data-sortsaved="at">Nach Speicherzeit sortieren</button> · Tippe auf eine Spalte zum Sortieren, auf eine Tour für die Fahrten. Grün = bester Wert. Verb.-fahrten = Verbindungsfahrten ohne Kontrolle.</p><div id="savedDetail"></div>`;
+}
+function showSaved(i) {
+  const s = state.saved[i]; if (!s) return;
+  let prev = null;
+  const rows = s.legs.map(l => {
+    let w = prev != null && l.d - prev > 0 ? `<div class="wait">${l.d - prev} Min. Aufenthalt in ${esc(l.f)}</div>` : ''; prev = l.a;
+    if (l.w) return w + `<div class="leg transport"><div class="time">${fmt(l.d)}–${fmt(l.a)}</div><div><span class="badge walk">Fuß</span></div><div class="route">${esc(l.f)} → ${esc(l.t)}</div><div class="p"></div></div>`;
+    const sym = !l.c ? '' : l.m === 'SEV' ? ' <span class="nb sev">🚌 SEV</span>' : l.h ? ' <span class="nb high">🔥 hoher Bedarf</span>' : (l.nl > 0 ? ' <span class="nb need">✔ Bedarf</span>' : ' <span class="nb none">○ kein Bedarf</span>');
+    return w + `<div class="leg ${l.c ? '' : 'transport'}"><div class="time">${fmt(l.d)}–${fmt(l.a)}</div><div><span class="badge ${l.m}">${l.m === 'SEV' ? 'SEV ' : ''}${esc(l.ln)}</span></div>
+      <div class="route">${esc(l.f)} → ${esc(l.t)}${sym}<small>${l.a - l.d} Min.${l.c ? '' : ' · Verbindungsfahrt'}${l.nr ? ' · Zug ' + esc(l.nr) : ''}</small></div><div class="p ${l.p < 0 ? 'neg' : ''}">${l.p > 0 ? '+' : ''}${l.p ?? ''}</div></div>`;
+  }).join('');
+  $('#savedDetail').innerHTML = `<div class="card tour"><div class="head" style="padding:10px 14px"><div><b>${esc(s.name)}</b></div><div class="pts">${s.score} P</div></div>
+    <div class="worktime" style="padding:0 14px">⏱ Arbeitszeit ${dur(s.end - s.start)} <span class="muted">(${fmt(s.start)}–${fmt(s.end)})</span></div>${rows}
+    <div class="apply row"><button type="button" class="secondary" data-savedcopy="${i}">📋 Fahrten kopieren</button><button type="button" class="secondary" data-savedrename="${i}">✏️ Umbenennen</button><button type="button" class="secondary danger" data-saveddel="${i}">🗑 Löschen</button></div>
+    <div class="apply" style="padding-top:0"><textarea id="savedText" rows="6" hidden></textarea></div></div>`;
+  $('#savedDetail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('#tab-saved').addEventListener('click', async e => {
+  const th = e.target.closest('[data-sortsaved]');
+  if (th) { const k = th.dataset.sortsaved; savedSort = { k, dir: savedSort.k === k ? -savedSort.dir : -1 }; return renderSaved(); }
+  const del = e.target.closest('[data-saveddel]');
+  if (del) { const s = state.saved[+del.dataset.saveddel]; if (s && confirmDel(del)) { state.saved.splice(+del.dataset.saveddel, 1); save(); renderSaved(); toast('Tour gelöscht'); } return; }
+  const rn = e.target.closest('[data-savedrename]');
+  if (rn) { const i = +rn.dataset.savedrename; const s = state.saved[i]; const inp = document.createElement('input'); inp.value = s.name; rn.replaceWith(inp); inp.focus(); inp.select();
+    const done = () => { if (inp.value.trim()) s.name = inp.value.trim(); save(); renderSaved(); showSaved(i); }; inp.onblur = done; inp.onkeydown = ev => { if (ev.key === 'Enter') inp.blur(); }; return; }
+  const cp = e.target.closest('[data-savedcopy]');
+  if (cp) { const s = state.saved[+cp.dataset.savedcopy];
+    const txt = s.legs.filter(l => !l.w).map(l => [shortName(l.f), fmt(l.d), l.ln, fmt(l.a), shortName(l.t)].join('\t')).join('\n');
+    try { await navigator.clipboard.writeText(txt); toast('Fahrten kopiert'); } catch { const ta = $('#savedText'); ta.hidden = false; ta.value = txt; ta.select(); toast('Bitte markierten Text kopieren'); } return; }
+  const row = e.target.closest('[data-savedrow]'); if (row) showSaved(+row.dataset.savedrow);
+});
+// Löschen erst beim zweiten Tippen (keine Browser-Dialoge)
+function confirmDel(btn) { if (btn.dataset.sure) return true; btn.dataset.sure = 1; btn.textContent = 'Wirklich löschen?'; setTimeout(() => { delete btn.dataset.sure; btn.textContent = '🗑 Löschen'; }, 4000); return false; }
+renderSaved();
 $('#results').addEventListener('click', e => {
-  const b = e.target.closest('[data-apply]'); if (b) applyTour(+b.dataset.apply);
+  const sv = e.target.closest('[data-savetour]'); if (sv) { saveTour(+sv.dataset.savetour); sv.textContent = '✓ Gespeichert'; sv.disabled = true; return; }
   const lb = e.target.closest('[data-live]'); if (lb) loadLive(+lb.dataset.live);
   const ec = e.target.closest('[data-exportcopy]'); if (ec) return exportCopy(+ec.dataset.exportcopy);
   const ef = e.target.closest('[data-exportfile]'); if (ef) return exportFile(+ef.dataset.exportfile);
@@ -436,25 +497,34 @@ $('#results').addEventListener('click', e => {
   const rb = e.target.closest('[data-replan]'); if (rb) { const [ti, li] = rb.dataset.replan.split(',').map(Number); replan(ti, li); }
 });
 let toastTimer;
-function toast(msg, undo) {
+function toast(msg) {
   const t = $('#toast');
-  t.innerHTML = esc(msg) + (undo ? ' <button type="button" id="undoBtn">Rückgängig</button>' : '');
+  t.textContent = msg;
   t.hidden = false;
-  if (undo) $('#undoBtn').onclick = undoApply;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 7000);
 }
 
-// ---------- Live-Verspätungen (v6.vbb.transport.rest, freie Community-Schnittstelle) ----------
-const RT = 'https://v6.vbb.transport.rest';
+// ---------- Live-Verspätungen (transport.rest: BVG-Schnittstelle (deckt ganz VBB ab), Ersatz: VBB) ----------
+const RT_HOSTS = ['https://v6.bvg.transport.rest', 'https://v6.vbb.transport.rest'];
+let rtHost = 0;
 const tripCache = new Map();
-const LIVE_DETAIL = false;
+const LIVE_DETAIL = true;
 let liveTimer = null, liveTour = -1;
 function legDate(min) { const d = new Date(lastOpt.date + 'T00:00:00'); d.setMinutes(d.getMinutes() + min); return d; }
 const normLine = x => String(x || '').toUpperCase().replace(/SEV|BUS|\s/g, '');
-async function rtGet(path, ms = 15000) {
+async function rtFetch(host, path, ms) {
   const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), ms);
-  try { const r = await fetch(RT + path, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  try { const r = await fetch(host + path, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
   finally { clearTimeout(tm); }
+}
+// Probiert zuerst die zuletzt funktionierende Schnittstelle, bei Fehler die andere.
+async function rtGet(path, ms = 10000) {
+  let err;
+  for (let k = 0; k < RT_HOSTS.length; k++) {
+    const h = (rtHost + k) % RT_HOSTS.length;
+    try { const d = await rtFetch(RT_HOSTS[h], path, ms); rtHost = h; return d; } catch (e) { err = e; }
+  }
+  throw err;
 }
 async function liveForLeg(l) {
   const from = hids[l.from]; if (!from) return null;
@@ -474,7 +544,7 @@ async function liveForLeg(l) {
     const toId = hids[l.to], toName = stations[l.to];
     const so = (trip.stopovers || []).find(x => (toId && x.stop && x.stop.id === toId) || (x.stop && x.stop.name === toName));
     if (so) { res.arrDelay = so.arrivalDelay == null ? null : Math.round(so.arrivalDelay / 60); if (so.cancelled) res.arrCancelled = true; }
-  } catch {}
+  } catch { res.arrApprox = true; }
   return res;
 }
 async function loadLive(n) {
@@ -486,7 +556,7 @@ async function loadLive(n) {
   if (!legs.length) { if (box) box.textContent = 'Live-Daten gibt es nur für Fahrten in den nächsten 4 Stunden.'; return; }
   if (box) box.textContent = 'Lade Live-Daten …';
   let ok = 0, fail = 0, done = 0;
-  const status = () => { const b = document.querySelector(`[data-livestatus="${n}"]`); if (b) b.textContent = `Lade Live-Daten … ${done}/${legs.length} (die Schnittstelle ist gerade langsam)`; };
+  const status = () => { const b = document.querySelector(`[data-livestatus="${n}"]`); if (b) b.textContent = `Lade Live-Daten … ${done}/${legs.length} `; };
   status();
   let idx = 0;
   const workerFn = async () => {
@@ -499,7 +569,7 @@ async function loadLive(n) {
   await Promise.all([workerFn(), workerFn(), workerFn(), workerFn()]);
   rerender();
   const b2 = document.querySelector(`[data-livestatus="${n}"]`);
-  if (b2) b2.textContent = fail && !ok ? 'Live-Daten gerade nicht erreichbar (Schnittstelle antwortet nicht). Es gelten die Fahrplanzeiten. Später nochmal probieren.' : fail ? `${ok} von ${legs.length} Fahrten mit Live-Daten, der Rest kam nicht rechtzeitig. Stand ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : `Live-Stand ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · aktualisiert automatisch`;
+  if (b2) b2.textContent = fail && !ok ? 'Live-Daten gerade nicht erreichbar (beide Schnittstellen antworten nicht). Es gelten die Fahrplanzeiten. Später nochmal probieren.' : fail ? `${ok} von ${legs.length} Fahrten mit Live-Daten, der Rest kam nicht rechtzeitig. Stand ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : `Live-Stand ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · aktualisiert automatisch`;
   clearInterval(liveTimer);
   liveTimer = setInterval(() => { if (document.visibilityState === 'visible' && liveTour === n) loadLive(n); }, 120000);
 }

@@ -19,9 +19,9 @@ SEV-Busse zählen getrennt und bekommen einen festen Bonus (automatisch = Punkte
 Ausstieg an Haltestellen außerhalb des VBB (nicht Berlin/Brandenburg) kostet 30 P. Linien mit Bedarf ≤ 0 oder ohne Eintrag in der Liste geben 0 Punkte. Abzüge: 1 P je Minute Warten oder Verbindungsfahrt, 8 P je Verbindungsfahrt, 2 P je Umstieg, 15 P für zwei Verbindungsfahrten hintereinander. Bis 5 Min. Abweichung von der idealen Fahrzeit kein Abzug, danach 2 %/Min.
 Umläufe: Der VBB-Fahrplan hat keine Umlaufdaten. Die App schätzt sie (Ankunft an der Endstation + Abfahrt derselben Linie dort innerhalb der Wendezeit = gleiches Fahrzeug) und kontrolliert jeden Umlauf nur einmal pro Tour.
 
-Live: Verspätungen, Ausfälle und Gleise über die freie Schnittstelle v6.vbb.transport.rest (nur mit Internet, für Fahrten der nächsten 4 Stunden). „Verpasst? Ab hier neu planen“ plant ab dem Bahnhof neu, gefahrene Kontrollen zählen weiter.
+Live: Verspätungen, Ausfälle und Gleise über die freie Schnittstelle v6.bvg.transport.rest (deckt ganz VBB ab), bei Ausfall automatisch v6.vbb.transport.rest (nur mit Internet, für Fahrten der nächsten 4 Stunden). „Verpasst? Ab hier neu planen“ plant ab dem Bahnhof neu, gefahrene Kontrollen zählen weiter.
 
-Bedarf kann per QR-Code/Link aufs andere Gerät übertragen werden (Daten nur im Link, kein Server). Nach einer Tour zieht „Diese Tour gefahren“ die Kontrollfahrten vom Bedarf ab.
+Bedarf kann per QR-Code/Link aufs andere Gerät übertragen werden (Daten nur im Link, kein Server). Touren lassen sich mit „⭐ Tour speichern“ sichern und im Tab „Gespeichert“ vergleichen (nur auf diesem Gerät).
 
 QR-Code: qrcode-generator von Kazuhiko Arase (MIT).
 Datenquelle: VBB Verkehrsverbund Berlin-Brandenburg GmbH, GTFS (CC BY 4.0).

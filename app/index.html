@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <header>
@@ -22,6 +22,7 @@
   <button data-tab="lines">Linien &amp; Bedarf</button>
   <button data-tab="rules">Regeln</button>
   <button data-tab="results">Ergebnis</button>
+  <button data-tab="saved">Gespeichert<span id="savedCount"></span></button>
 </nav>
 
 <main>
@@ -145,10 +146,18 @@
   <section id="tab-results" class="tab">
     <div id="results"><p class="muted">Noch nichts berechnet.</p></div>
   </section>
+
+  <!-- GESPEICHERT -->
+  <section id="tab-saved" class="tab">
+    <div class="card"><b>Gespeicherte Touren vergleichen</b>
+      <p class="muted">Die Touren bleiben auf diesem Gerät gespeichert.</p>
+      <div id="savedList"></div>
+    </div>
+  </section>
 </main>
 
 <div id="suggest" class="suggest" hidden></div>
 <script src="vendor/qrcode.js"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
