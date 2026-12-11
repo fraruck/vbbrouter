@@ -332,7 +332,10 @@
         for (let d = lo; d < deps.length && (deps[d][0] <= latest || (d < lo + 4 && deps[d][0] <= l.time + 120)); d++) {
           const [td, a, i] = deps[d];
           if (l.ridden.has(a.key)) continue;
-          const banned = opt._banned && opt._banned.has(a.key);
+          // Für Abwechslung: die besten Kontrollfahrten früherer Vorschläge hier gar nicht nutzen
+          // (früher wurden sie als „Verbindungsfahrt“ mitgenommen, das war irreführend)
+          if (opt._banned && opt._banned.has(a.key)) continue;
+          const banned = false;
           const t = a.t, ln = lineName(t.line), mode = lineMode(t.line);
           const ck = mode === 'SEV' ? 'SEV ' + ln : ln; // SEV zählt getrennt vom Zug
           // Warten zu Dienstbeginn zählt nicht (Dienstbeginn wählt man selbst), nur beim Neuplanen unterwegs
