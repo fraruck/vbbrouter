@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const STORE = 'kontrolltour-v1';
 let hids = [], outside = [], stations = [], stationIdx = new Map(), lineInfo = [], meta = null;
 let state = load();
-const worker = new Worker('worker.js?v=12');
+const worker = new Worker('worker.js?v=13');
 
 function load() {
   try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; }
@@ -335,7 +335,8 @@ function renderResults(r, keep) {
     });
     const chips = [...new Set(t.legs.filter(l => l.control).map(l => l.mode + '|' + l.lineName))].map(k => { const [m, n] = k.split('|'); return `<span class="badge ${m}">${m === 'SEV' ? 'SEV ' : ''}${esc(n)}</span>`; }).join('');
     return `<details class="tour" ${(keep ? openSet.has(n) : n === 0) ? 'open' : ''}><summary>
-      <div class="head"><div><b>Vorschlag ${n + 1}</b> · ${fmt(t.start)}–${fmt(t.end)}</div><div class="pts">${t.score} P</div></div>
+      <div class="head"><div><b>Vorschlag ${n + 1}</b></div><div class="pts">${t.score} P</div></div>
+      <div class="worktime">⏱ Arbeitszeit ${dur(t.end - t.start)} <span class="muted">(${fmt(t.start)}–${fmt(t.end)})</span></div>
       <div class="muted">${t.controlCount} Kontrollfahrten · ${t.controlMinutes} Min. kontrolliert · Ø ${Math.round(t.controlMinutes / Math.max(1, t.controlCount))} Min.</div>
       <div class="chips">${chips}</div>${legSummary(t)}</summary>${rows}
       <div class="apply"><button type="button" class="secondary" data-live="${n}">Live-Verspätungen laden</button><div class="muted" data-livestatus="${n}"></div></div>
@@ -358,7 +359,7 @@ function exportState() {
     if (v.need != null) o.n = v.need; if (v.wish) o.w = 1; if (v.ex) o.x = 1; if (v.min) o.m = v.min; if (v.stops) o.s = v.stops;
     if (Object.keys(o).length) lines[n] = o;
   }
-  return { v: 1, l: lines, f: state.form, vi: state.vias };
+  return { v: 1, l: lines, f: state.form, vi: state.vias, b: state.blocked };
 }
 $('#makeTransfer').onclick = () => {
   const link = location.origin + location.pathname + '#import=' + b64url(JSON.stringify(exportState()));
@@ -388,7 +389,7 @@ $('#importAccept').onclick = () => {
   const d = pendingImport; if (!d) return;
   state.lines = {};
   for (const [n, o] of Object.entries(d.l || {})) state.lines[n] = { need: o.n, wish: !!o.w, ex: !!o.x, min: o.m, stops: o.s };
-  state.form = d.f || {}; state.vias = d.vi || [];
+  state.form = d.f || {}; state.vias = d.vi || []; if (d.b) state.blocked = d.b;
   save(); location.hash = ''; location.reload();
 };
 $('#importReject').onclick = () => { $('#importBanner').hidden = true; history.replaceState(null, '', location.pathname); };
@@ -487,6 +488,7 @@ async function loadLive(n) {
   clearInterval(liveTimer);
   liveTimer = setInterval(() => { if (document.visibilityState === 'visible' && liveTour === n) loadLive(n); }, 120000);
 }
+function dur(m) { m = Math.max(0, Math.round(m)); return `${Math.floor(m / 60)} Std. ${String(m % 60).padStart(2, '0')} Min.`; }
 function legSummary(t) {
   const c = t.legs.filter(l => l.control && !l.done);
   const h = c.filter(l => l.high).length, n = c.filter(l => !l.high && l.mode !== 'SEV' && l.needLeft > 0).length, sv = c.filter(l => l.mode === 'SEV').length, z = c.length - h - n - sv;
