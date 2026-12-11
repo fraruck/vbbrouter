@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const STORE = 'kontrolltour-v1';
 let hids = [], outside = [], stations = [], stationIdx = new Map(), lineInfo = [], meta = null;
 let state = load();
-const worker = new Worker('worker.js?v=14');
+const worker = new Worker('worker.js?v=15');
 
 function load() {
   try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; }
@@ -447,11 +447,14 @@ function toast(msg, undo) {
 // ---------- Live-Verspätungen (v6.vbb.transport.rest, freie Community-Schnittstelle) ----------
 const RT = 'https://v6.vbb.transport.rest';
 const tripCache = new Map();
+const LIVE_DETAIL = false;
 let liveTimer = null, liveTour = -1;
 function legDate(min) { const d = new Date(lastOpt.date + 'T00:00:00'); d.setMinutes(d.getMinutes() + min); return d; }
 const normLine = x => String(x || '').toUpperCase().replace(/SEV|BUS|\s/g, '');
-async function rtGet(path) {
-  const r = await fetch(RT + path); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json();
+async function rtGet(path, ms = 15000) {
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(RT + path, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(tm); }
 }
 async function liveForLeg(l) {
   const from = hids[l.from]; if (!from) return null;
@@ -463,6 +466,8 @@ async function liveForLeg(l) {
   const dep = cands.find(x => normLine(x.line && x.line.name) === want) || cands.find(x => normLine(x.line && x.line.name).includes(want)) || (cands.length === 1 ? cands[0] : null);
   if (!dep) return { unknown: true };
   const res = { depDelay: dep.delay == null ? null : Math.round(dep.delay / 60), cancelled: !!dep.cancelled, platform: dep.platform || dep.plannedPlatform || '' };
+  res.arrDelay = res.depDelay; // Näherung: Ankunftsverspätung ≈ Abfahrtsverspätung (spart Abfragen, die Schnittstelle ist oft langsam)
+  if (!LIVE_DETAIL) return res;
   try {
     let trip = tripCache.get(dep.tripId);
     if (!trip) { trip = (await rtGet(`/trips/${encodeURIComponent(dep.tripId)}?stopovers=true&remarks=false`)).trip; tripCache.set(dep.tripId, trip); }
@@ -480,15 +485,21 @@ async function loadLive(n) {
   const box = document.querySelector(`[data-livestatus="${n}"]`);
   if (!legs.length) { if (box) box.textContent = 'Live-Daten gibt es nur für Fahrten in den nächsten 4 Stunden.'; return; }
   if (box) box.textContent = 'Lade Live-Daten …';
-  let ok = 0, fail = 0;
-  for (let i = 0; i < legs.length; i += 3) {
-    await Promise.all(legs.slice(i, i + 3).map(async l => {
-      try { l.live = await liveForLeg(l); if (l.live && !l.live.unknown) ok++; } catch { fail++; }
-    }));
-  }
+  let ok = 0, fail = 0, done = 0;
+  const status = () => { const b = document.querySelector(`[data-livestatus="${n}"]`); if (b) b.textContent = `Lade Live-Daten … ${done}/${legs.length} (die Schnittstelle ist gerade langsam)`; };
+  status();
+  let idx = 0;
+  const workerFn = async () => {
+    while (idx < legs.length) {
+      const l = legs[idx++];
+      try { l.live = await liveForLeg(l); if (l.live && !l.live.unknown) ok++; } catch { fail++; l.live = { unknown: true, error: true }; }
+      done++; rerender(); status();
+    }
+  };
+  await Promise.all([workerFn(), workerFn(), workerFn(), workerFn()]);
   rerender();
   const b2 = document.querySelector(`[data-livestatus="${n}"]`);
-  if (b2) b2.textContent = fail && !ok ? 'Live-Daten gerade nicht erreichbar. Es gelten die Fahrplanzeiten.' : `Live-Stand ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · aktualisiert automatisch`;
+  if (b2) b2.textContent = fail && !ok ? 'Live-Daten gerade nicht erreichbar (Schnittstelle antwortet nicht). Es gelten die Fahrplanzeiten. Später nochmal probieren.' : fail ? `${ok} von ${legs.length} Fahrten mit Live-Daten, der Rest kam nicht rechtzeitig. Stand ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : `Live-Stand ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · aktualisiert automatisch`;
   clearInterval(liveTimer);
   liveTimer = setInterval(() => { if (document.visibilityState === 'visible' && liveTour === n) loadLive(n); }, 120000);
 }
@@ -534,7 +545,7 @@ function needBadge(l) {
 }
 function liveBadge(l) {
   const v = l.live; if (!v) return '';
-  if (v.unknown) return ' <span class="lv grey">keine Live-Daten</span>';
+  if (v.unknown) return v.error ? ' <span class="lv grey">Live: keine Antwort</span>' : ' <span class="lv grey">keine Live-Daten</span>';
   if (v.cancelled || v.arrCancelled) return ' <span class="lv bad">fällt aus</span>';
   const d = v.depDelay;
   const s = d == null ? '' : d <= 0 ? '<span class="lv ok">pünktlich</span>' : `<span class="lv ${d >= 5 ? 'bad' : 'warn'}">+${d}</span>`;
