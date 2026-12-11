@@ -48,6 +48,13 @@ let rulesWarning = '';
 $('#date').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 checkRules();
+// Standardwerte in Klammern hinter die Beschriftung schreiben (aus den Werten in index.html)
+document.querySelectorAll('#tab-rules label').forEach(l => {
+  const i = l.querySelector('input'); if (!i) return;
+  const d = i.type === 'checkbox' ? (i.defaultChecked ? 'an' : 'aus') : (i.getAttribute('value') || (i.placeholder || 'leer')).replace('.', ',');
+  const s = document.createElement('span'); s.className = 'std'; s.textContent = ` (Standard: ${d})`;
+  if (i.type === 'checkbox') l.appendChild(s); else l.insertBefore(s, i);
+});
 $('#resetRules').onclick = () => { state.form = {}; save(); location.reload(); };
 
 // ---------- Gesperrte Züge ----------
