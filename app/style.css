@@ -96,3 +96,4 @@ table.saved tr.namerow td { border-top: 2px solid var(--line); padding-top: 10px
 table.saved tr.namerow + tr td { border-top: 0; }
 .linkbtn { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 .std { color: var(--muted); font-size: .85em; white-space: nowrap; }
+.qr:has(.qrpart) { max-width: 360px; } .qrpart { margin: 10px 0 18px; text-align: center; } .qr p { margin: 6px 4px; font-size: .85rem; }

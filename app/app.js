@@ -368,15 +368,40 @@ function exportState() {
     if (v.need != null) o.n = v.need; if (v.wish) o.w = 1; if (v.ex) o.x = 1; if (v.min) o.m = v.min; if (v.stops) o.s = v.stops;
     if (Object.keys(o).length) lines[n] = o;
   }
-  return { v: 1, l: lines, f: state.form, vi: state.vias, b: state.blocked };
+  return { v: 2, l: lines, f: state.form, vi: state.vias, b: state.blocked, s: state.saved || [] };
 }
-$('#makeTransfer').onclick = () => {
-  const link = location.origin + location.pathname + '#import=' + b64url(JSON.stringify(exportState()));
+// Daten werden komprimiert (deflate) in den Link gepackt. Alte Links ohne "z" davor gehen weiterhin.
+async function packState(obj) {
+  const json = JSON.stringify(obj);
+  if (typeof CompressionStream === 'undefined') return b64url(json);
+  const buf = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
+  let bin = ''; new Uint8Array(buf).forEach(b => bin += String.fromCharCode(b));
+  return 'z' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function unpackState(str) {
+  if (str[0] !== 'z') return JSON.parse(unb64url(str));
+  const b = str.slice(1).replace(/-/g, '+').replace(/_/g, '/');
+  const bytes = Uint8Array.from(atob(b), c => c.charCodeAt(0));
+  return JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+}
+// Ist alles zu groß für einen QR-Code, wird es auf mehrere aufgeteilt (nacheinander scannen).
+const QR_CHUNK = 1000;
+$('#makeTransfer').onclick = async () => {
+  const data = await packState(exportState());
+  const base = location.origin + location.pathname + '#import=';
+  const link = base + data;
   $('#transferLink').value = link;
-  try {
-    const q = qrcode(0, 'L'); q.addData(link); q.make();
-    $('#qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
-  } catch { $('#qr').textContent = 'QR-Code zu groß, bitte den Link verwenden.'; }
+  const parts = [];
+  if (data.length <= QR_CHUNK) parts.push(link);
+  else {
+    const n = Math.ceil(data.length / QR_CHUNK), g = Date.now().toString(36).slice(-5);
+    for (let i = 0; i < n; i++) parts.push(`${base}p${i + 1}.${n}.${g}.${data.slice(i * QR_CHUNK, (i + 1) * QR_CHUNK)}`);
+  }
+  const svg = t => { try { const q = qrcode(0, 'L'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 4, margin: 4, scalable: true }); } catch { return '<p class="muted">QR-Code zu groß, bitte den Link verwenden.</p>'; } };
+  const saved = (state.saved || []).length;
+  const info = `<p class="muted">Enthält Bedarf, Einstellungen, Zwischenhalte, gesperrte Züge${saved ? ` und ${saved} gespeicherte Tour${saved > 1 ? 'en' : ''}` : ''}.</p>`;
+  $('#qr').innerHTML = info + (parts.length === 1 ? svg(parts[0])
+    : `<p><b>${parts.length} QR-Codes: bitte nacheinander scannen.</b> Die Reihenfolge ist egal.</p>` + parts.map((p, i) => `<div class="qrpart"><b>Teil ${i + 1} von ${parts.length}</b>${svg(p)}</div>`).join(''));
   $('#transferBox').hidden = false;
 };
 $('#copyLink').onclick = async () => {
@@ -384,13 +409,29 @@ $('#copyLink').onclick = async () => {
   catch { $('#transferLink').select(); toast('Bitte Link markieren und kopieren'); }
 };
 let pendingImport = null;
-function checkImportHash(src) {
-  const m = (src || location.hash).match(/#import=([\w-]+)/);
+const PARTS = 'kontrolltour-parts';
+async function checkImportHash(src) {
+  const m = (src || location.hash).match(/#import=([\w.-]+)/);
   if (!m) return;
+  let raw = m[1];
+  const pm = raw.match(/^p(\d+)\.(\d+)\.(\w+)\.([\w-]+)$/);
+  if (pm) {
+    const [, i, n, g, chunk] = pm;
+    let store = {}; try { store = JSON.parse(localStorage.getItem(PARTS)) || {}; } catch {}
+    if (store.g !== g) store = { g, n: +n, p: {} };
+    store.p[i] = chunk; localStorage.setItem(PARTS, JSON.stringify(store));
+    const have = Object.keys(store.p).length;
+    history.replaceState(null, '', location.pathname);
+    if (have < store.n) { toast(`Teil ${i} von ${n} empfangen. Noch ${store.n - have} QR-Code${store.n - have > 1 ? 's' : ''} scannen.`); return; }
+    raw = Array.from({ length: store.n }, (_, k) => store.p[k + 1]).join('');
+    localStorage.removeItem(PARTS);
+  }
   try {
-    pendingImport = JSON.parse(unb64url(m[1]));
+    pendingImport = await unpackState(raw);
     const n = Object.values(pendingImport.l || {}).filter(x => x.n != null).length;
-    $('#importBannerText').textContent = `${n} Linien mit Bedarf und deine Einstellungen. Übernehmen ersetzt die Daten auf diesem Gerät.`;
+    const local = new Set((state.saved || []).map(x => x.id));
+    const ns = (pendingImport.s || []).filter(x => !local.has(x.id)).length;
+    $('#importBannerText').textContent = `${n} Linien mit Bedarf, deine Einstellungen${ns ? ` und ${ns} gespeicherte Tour${ns > 1 ? 'en' : ''}` : ''}. Übernehmen ersetzt Bedarf und Einstellungen auf diesem Gerät, gespeicherte Touren werden ergänzt.`;
     $('#importBanner').hidden = false;
   } catch { toast('Link konnte nicht gelesen werden'); }
 }
@@ -399,10 +440,12 @@ $('#importAccept').onclick = () => {
   state.lines = {};
   for (const [n, o] of Object.entries(d.l || {})) state.lines[n] = { need: o.n, wish: !!o.w, ex: !!o.x, min: o.m, stops: o.s };
   state.form = d.f || {}; state.vias = d.vi || []; if (d.b) state.blocked = d.b;
+  if (d.s) { const have = new Set((state.saved || []).map(x => x.id)); state.saved = (state.saved || []).concat(d.s.filter(x => !have.has(x.id))).sort((a, b) => b.at - a.at); }
   save(); location.hash = ''; location.reload();
 };
 $('#importReject').onclick = () => { $('#importBanner').hidden = true; history.replaceState(null, '', location.pathname); };
-checkImportHash();
+setTimeout(() => checkImportHash());
+window.addEventListener('hashchange', () => checkImportHash());
 $('#usePasteLink').onclick = () => { const v = $('#pasteLink').value; const i = v.indexOf('#import='); if (i < 0) return toast('Kein gültiger Link'); checkImportHash(v.slice(i)); window.scrollTo(0, 0); };
 
 // ---------- Gefahrene Tour vom Bedarf abziehen ----------
