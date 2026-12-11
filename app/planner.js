@@ -353,7 +353,7 @@
             let pts = !control ? scorer.transport(dur)
               : mode === 'SEV' ? scorer.sev(ln, dur) : scorer.leg(ln, dur, l.counts[ck] || 0);
             // Bonus je Kontrollfahrt (fördert viele Fahrten); nur auf Linien mit offenem Bedarf bzw. SEV
-            if (control && (mode === 'SEV' || ((opt.needs || {})[ln] || 0) - (l.counts[ck] || 0) > 0 || opt.bonusAll)) pts += opt.rideBonus ?? 15;
+            if (control && (mode === 'SEV' || ((opt.needs || {})[ln] || 0) - (l.counts[ck] || 0) > 0 || opt.bonusAll !== false)) pts += opt.rideBonus ?? 30;
             pts += scorer.wait(waitMin);
             pts -= opt.boardPenalty ?? 2; // jeder Einstieg = ein Umstieg
             const prevTransport = l.leg && !l.leg.walk && !l.leg.control;
