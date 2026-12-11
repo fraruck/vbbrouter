@@ -185,6 +185,9 @@
     const median = sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : maxNeed / 2;
     const sevAuto = (opt.flatMode || opt.pointMode === 'flat' || opt.pointMode === 'high') ? 30 : 10 + 40 * median / maxNeed;
     const sevBase = opt.sevPoints > 0 ? opt.sevPoints : sevAuto;
+    // Lange Fahrten: Abzug wächst quadratisch mit den Minuten über ideal + Toleranz
+    // (z. B. 40 Min. ≈ −11, 60 Min. ≈ −61, 80 Min. ≈ −151 bei Faktor 0,05)
+    const longPen = minutes => (opt.longFactor ?? 0.05) * Math.max(0, minutes - opt.target - (opt.tolerance ?? 5)) ** 2;
     return {
       sevBase: Math.round(sevBase),
       // Punkte für eine Fahrt im SEV-Bus (fester Bonus, unabhängig vom Zug-Bedarf)
@@ -193,7 +196,7 @@
         if (opt.wish && opt.wish.includes(lineName)) base *= 1.5;
         const dev = Math.max(0, Math.abs(minutes - opt.target) - (opt.tolerance ?? 5));
         const tf = Math.max(0.3, 1 - dev * (opt.devPenalty ?? 0.02));
-        return Math.round(base * tf * 10) / 10;
+        return Math.round((base * tf - longPen(minutes)) * 10) / 10;
       },
       // Punkte für eine Kontrollfahrt
       leg(lineName, minutes, alreadyRidden) {
@@ -207,10 +210,10 @@
         if (opt.wish && opt.wish.includes(lineName)) base *= 1.5;
         const dev = Math.max(0, Math.abs(minutes - opt.target) - (opt.tolerance ?? 5));
         const tf = Math.max(0.3, 1 - dev * (opt.devPenalty ?? 0.02));
-        return Math.round(base * tf * 10) / 10;
+        return Math.round((base * tf - longPen(minutes)) * 10) / 10;
       },
       wait(min) { return -min * (opt.waitPenalty ?? 1); },
-      transport(min) { return -min * (opt.transportPenalty ?? 1) - (opt.transportLegPenalty ?? 8); },
+      transport(min) { return -min * (opt.transportPenalty ?? 1) - (opt.transportLegPenalty ?? 8) - (opt.longFactor ?? 0.05) * Math.max(0, min - 20) ** 2; },
     };
   }
 

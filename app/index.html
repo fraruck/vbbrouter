@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <header>
@@ -116,7 +116,7 @@
     </div>
     <div class="card">
       <h2>Punkte</h2>
-      <p class="muted">So wird gerechnet: Jede Kontrollfahrt im Zug bringt 10 bis 50 Punkte je nach offenem Bedarf (jede Fahrt senkt den Bedarf um 1), dazu einen Bonus je Kontrollfahrt. SEV-Busse bekommen einen festen Bonus. Bis 5 Minuten Abweichung von der idealen Fahrzeit gibt es keinen Abzug, danach 2 % pro Minute. Jede Minute Warten oder Verbindungsfahrt kostet 1 Punkt, jede Verbindungsfahrt zusätzlich 8, jeder Umstieg 2, zwei Verbindungsfahrten direkt hintereinander nochmal 15. Fährt an einem Bahnhof innerhalb der Wartezeit nichts, schaut die App trotzdem auf die nächsten Abfahrten.</p>
+      <p class="muted">So wird gerechnet: Jede Kontrollfahrt im Zug bringt 10 bis 50 Punkte je nach offenem Bedarf (jede Fahrt senkt den Bedarf um 1), dazu einen Bonus je Kontrollfahrt. SEV-Busse bekommen einen festen Bonus. Bis 5 Minuten Abweichung von der idealen Fahrzeit gibt es keinen Abzug, danach 2 % pro Minute. Lange Fahrten werden mit jeder Minute teurer (quadratisch): eine 40-Minuten-Kontrollfahrt kostet ca. 11 Punkte extra, 60 Min. ca. 61, 80 Min. ca. 151. Verbindungsfahrten über 20 Min. genauso. Jede Minute Warten oder Verbindungsfahrt kostet 1 Punkt, jede Verbindungsfahrt zusätzlich 8, jeder Umstieg 2, zwei Verbindungsfahrten direkt hintereinander nochmal 15. Fährt an einem Bahnhof innerhalb der Wartezeit nichts, schaut die App trotzdem auf die nächsten Abfahrten.</p>
       <div class="row">
         <label>Abzug pro Wartemin. <input type="number" id="waitPenalty" value="1" step="0.1" min="0"></label>
         <label>Abzug pro Min. Verbindungsfahrt <input type="number" id="transportPenalty" value="1" step="0.1" min="0"></label>
@@ -125,6 +125,7 @@
         <label>Punkte bei Bedarf 0 / negativ / nicht in Liste <input type="number" id="surplusPoints" value="0" step="1" min="0"></label>
         <label>Bonus je Kontrollfahrt <input type="number" id="rideBonus" value="15" step="1" min="0"></label>
         <label>Abzug % pro Min. Abweichung <input type="number" id="devPct" value="2" step="0.5" min="0"></label>
+        <label>Abzug lange Fahrten (Faktor) <input type="number" id="longFactor" value="0.05" step="0.01" min="0"></label>
         <label>Abzug Ausstieg außerhalb VBB <input type="number" id="outPenalty" value="30" step="5" min="0"></label>
         <label>SEV-Bonus pro Fahrt <input type="number" id="sevPoints" value="" min="0" step="1" placeholder="automatisch"></label>
       </div>
@@ -141,6 +142,6 @@
 
 <div id="suggest" class="suggest" hidden></div>
 <script src="vendor/qrcode.js"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

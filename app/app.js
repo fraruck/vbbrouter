@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const STORE = 'kontrolltour-v1';
 let hids = [], outside = [], stations = [], stationIdx = new Map(), lineInfo = [], meta = null;
 let state = load();
-const worker = new Worker('worker.js?v=9');
+const worker = new Worker('worker.js?v=10');
 
 function load() {
   try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; }
@@ -22,7 +22,7 @@ function showTab(t) {
 }
 
 // ---------- Formular speichern ----------
-const fields = ['startTime', 'endTime', 'start', 'end', 'target', 'rideMin', 'rideMax', 'minTransfer', 'maxWait', 'maxPerLine', 'waitPenalty', 'transportPenalty', 'surplusPoints', 'sevPoints', 'outPenalty', 'rideBonus', 'devPct', 'oncePerBlock', 'maxTurn', 'pointMode', 'highThreshold', 'highBonus', 'transportLegPenalty', 'boardPenalty', 'allowS'];
+const fields = ['startTime', 'endTime', 'start', 'end', 'target', 'rideMin', 'rideMax', 'minTransfer', 'maxWait', 'maxPerLine', 'waitPenalty', 'transportPenalty', 'surplusPoints', 'sevPoints', 'outPenalty', 'rideBonus', 'devPct', 'oncePerBlock', 'maxTurn', 'pointMode', 'highThreshold', 'highBonus', 'transportLegPenalty', 'boardPenalty', 'longFactor', 'allowS'];
 for (const f of fields) {
   const el = $('#' + f);
   if (state.form[f] !== undefined) { if (el.type === 'checkbox') el.checked = state.form[f]; else el.value = state.form[f]; }
@@ -244,7 +244,7 @@ $('#planBtn').onclick = () => {
       waitPenalty: +$('#waitPenalty').value, transportPenalty: +$('#transportPenalty').value,
       surplusPoints: +$('#surplusPoints').value, sevPoints: +$('#sevPoints').value || 0, outPenalty: $('#outPenalty').value === '' ? 30 : +$('#outPenalty').value,
       rideBonus: $('#rideBonus').value === '' ? 15 : +$('#rideBonus').value, devPenalty: ($('#devPct').value === '' ? 2 : +$('#devPct').value) / 100,
-      transportLegPenalty: $('#transportLegPenalty').value === '' ? 8 : +$('#transportLegPenalty').value, boardPenalty: $('#boardPenalty').value === '' ? 2 : +$('#boardPenalty').value, pointMode: $('#pointMode').value, highThreshold: +$('#highThreshold').value || 7, highBonus: $('#highBonus').value === '' ? 20 : +$('#highBonus').value, oncePerBlock: $('#oncePerBlock').checked, maxTurn: +$('#maxTurn').value || 45, results: 5,
+      transportLegPenalty: $('#transportLegPenalty').value === '' ? 8 : +$('#transportLegPenalty').value, boardPenalty: $('#boardPenalty').value === '' ? 2 : +$('#boardPenalty').value, pointMode: $('#pointMode').value, longFactor: $('#longFactor').value === '' ? 0.05 : +$('#longFactor').value, highThreshold: +$('#highThreshold').value || 7, highBonus: $('#highBonus').value === '' ? 20 : +$('#highBonus').value, oncePerBlock: $('#oncePerBlock').checked, maxTurn: +$('#maxTurn').value || 45, results: 5,
     };
     if (opt.rideMax < opt.rideMin) { const x = opt.rideMax; opt.rideMax = opt.rideMin; opt.rideMin = x; }
     $('#results').innerHTML = '<div class="spinner">Berechne Touren …</div>';
