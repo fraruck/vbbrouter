@@ -108,23 +108,23 @@
       <div id="rulesWarn" class="warncard" hidden></div>
       <div class="row">
         <label>Ideale Fahrzeit (Min.) <input type="number" id="target" value="20" min="5" max="90"></label>
-        <label>Kürzeste Kontrollfahrt <input type="number" id="rideMin" value="10" min="1" max="90"></label>
-        <label>Längste Kontrollfahrt <input type="number" id="rideMax" value="40" min="5" max="120"></label>
+        <label>Kürzeste Kontrollfahrt <input type="number" id="rideMin" value="5" min="1" max="90"></label>
+        <label>Längste Kontrollfahrt <input type="number" id="rideMax" value="60" min="5" max="120"></label>
       </div>
       <div class="row">
         <label>Umstiegszeit mind. <input type="number" id="minTransfer" value="3" min="0" max="30"></label>
-        <label>Wartezeit normal max. <input type="number" id="maxWait" value="20" min="1" max="90"></label>
-        <label>Fahrten je Linie max. <input type="number" id="maxPerLine" value="" min="1" placeholder="egal"></label>
+        <label>Wartezeit normal max. <input type="number" id="maxWait" value="60" min="1" max="90"></label>
+        <label>Fahrten je Linie max. <input type="number" id="maxPerLine" value="5" min="1" placeholder="egal"></label>
       </div>
       <label class="check"><input type="checkbox" id="bonusAll" checked> Fahrt-Bonus auch für Linien ohne Bedarf (mehr Kontrollfahrten)</label>
       <label class="check"><input type="checkbox" id="oncePerBlock" checked> Jeden Zug (Umlauf) nur einmal kontrollieren</label>
-      <label>Wendezeit max. (Min.) für Umlauf-Schätzung <input type="number" id="maxTurn" value="45" min="5" max="180"></label>
+      <label>Wendezeit max. (Min.) für Umlauf-Schätzung <input type="number" id="maxTurn" value="46" min="5" max="180"></label>
       <p class="muted">Die VBB-Daten enthalten keine Umläufe. Die App schätzt sie: Kommt ein Zug an seiner Endstation an und fährt dort kurz danach ein Zug derselben Linie wieder los, gilt das als dasselbe Fahrzeug. Fährst du so einen Zug nochmal, zählt das nur als Verbindungsfahrt.</p>
       <label class="check"><input type="checkbox" id="allowS" checked> S-Bahn als Verbindungsfahrt erlauben (gibt keine Punkte)</label>
     </div>
     <div class="card">
       <h2>Punkte</h2>
-      <p class="muted">So wird gerechnet: Jede Kontrollfahrt im Zug bringt 10 bis 50 Punkte je nach offenem Bedarf (jede Fahrt senkt den Bedarf um 1), dazu einen Bonus von 30 je Kontrollfahrt (standardmäßig auch auf Linien ohne Bedarf, damit möglichst viele Fahrten rauskommen). SEV-Busse bekommen einen festen Bonus. Bis 5 Minuten Abweichung von der idealen Fahrzeit gibt es keinen Abzug, danach 2 % pro Minute. Lange Fahrten werden mit jeder Minute teurer (quadratisch): eine 40-Minuten-Kontrollfahrt kostet ca. 11 Punkte extra, 60 Min. ca. 61, 80 Min. ca. 151. Verbindungsfahrten über 20 Min. genauso. Jede Minute Warten oder Verbindungsfahrt kostet 1 Punkt, jede Verbindungsfahrt zusätzlich 8, jeder Umstieg 2, zwei Verbindungsfahrten direkt hintereinander nochmal 15. Fährt an einem Bahnhof innerhalb der Wartezeit nichts, schaut die App trotzdem auf die nächsten Abfahrten.</p>
+      <p class="muted">So wird gerechnet: Jede Kontrollfahrt im Zug bringt 10 bis 50 Punkte je nach offenem Bedarf (jede Fahrt senkt den Bedarf um 1), dazu einen Bonus von 30 je Kontrollfahrt (standardmäßig auch auf Linien ohne Bedarf, damit möglichst viele Fahrten rauskommen). SEV-Busse bekommen einen festen Bonus. Bis 5 Minuten Abweichung von der idealen Fahrzeit gibt es keinen Abzug, danach 0,1 % pro Minute. Lange Fahrten werden mit jeder Minute teurer (quadratisch): eine 40-Minuten-Kontrollfahrt kostet ca. 23 Punkte extra, 60 Min. ca. 123, 80 Min. ca. 303. Verbindungsfahrten über 20 Min. genauso. Jede Minute Warten oder Verbindungsfahrt kostet 1 Punkt, jede Verbindungsfahrt zusätzlich 8, jeder Umstieg 2, zwei Verbindungsfahrten direkt hintereinander nochmal 15. Fährt an einem Bahnhof innerhalb der Wartezeit nichts, schaut die App trotzdem auf die nächsten Abfahrten.</p>
       <div class="row">
         <label>Abzug pro Wartemin. <input type="number" id="waitPenalty" value="1" step="0.1" min="0"></label>
         <label>Abzug pro Min. Verbindungsfahrt <input type="number" id="transportPenalty" value="1" step="0.1" min="0"></label>
@@ -132,8 +132,8 @@
         <label>Abzug je Umstieg <input type="number" id="boardPenalty" value="2" step="1" min="0"></label>
         <label>Punkte bei Bedarf 0 / negativ / nicht in Liste <input type="number" id="surplusPoints" value="0" step="1" min="0"></label>
         <label>Bonus je Kontrollfahrt <input type="number" id="rideBonus" value="30" step="5" min="0"></label>
-        <label>Abzug % pro Min. Abweichung <input type="number" id="devPct" value="2" step="0.5" min="0"></label>
-        <label>Abzug lange Fahrten (Faktor) <input type="number" id="longFactor" value="0.05" step="0.01" min="0"></label>
+        <label>Abzug % pro Min. Abweichung <input type="number" id="devPct" value="0.1" step="0.1" min="0"></label>
+        <label>Abzug lange Fahrten (Faktor) <input type="number" id="longFactor" value="0.1" step="0.01" min="0"></label>
         <label>Abzug Ausstieg außerhalb VBB <input type="number" id="outPenalty" value="30" step="5" min="0"></label>
         <label>SEV-Bonus pro Fahrt <input type="number" id="sevPoints" value="" min="0" step="1" placeholder="automatisch"></label>
       </div>
@@ -158,6 +158,6 @@
 
 <div id="suggest" class="suggest" hidden></div>
 <script src="vendor/qrcode.js"></script>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=16b"></script>
 </body>
 </html>

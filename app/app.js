@@ -36,7 +36,7 @@ window.addEventListener('pageshow', () => {
   checkRules();
 });
 function checkRules() {
-  const t = +$('#target').value || 20, mn = +$('#rideMin').value || 10, mx = +$('#rideMax').value || 40;
+  const t = +$('#target').value || 20, mn = +$('#rideMin').value || 5, mx = +$('#rideMax').value || 60;
   const msg = [];
   if (mn > t) msg.push(`„Kürzeste Kontrollfahrt“ (${mn}) ist länger als die ideale Fahrzeit (${t}). Normal wären z. B. 10.`);
   if (mx < t) msg.push(`„Längste Kontrollfahrt“ (${mx}) ist kürzer als die ideale Fahrzeit (${t}).`);
@@ -258,13 +258,13 @@ $('#planBtn').onclick = () => {
     });
     const opt = {
       date: $('#date').value, start, end, startTime, endTime, vias, needs, wish, excluded, minRide, minStops, blockedTrains: state.blocked.map(b => b.nr),
-      target: numOr('#target', 20, 5), rideMin: numOr('#rideMin', 10, 1), rideMax: numOr('#rideMax', 40, 5),
-      minTransfer: numOr('#minTransfer', 3, 0), maxWait: numOr('#maxWait', 20, 1),
+      target: numOr('#target', 20, 5), rideMin: numOr('#rideMin', 5, 1), rideMax: numOr('#rideMax', 60, 5),
+      minTransfer: numOr('#minTransfer', 3, 0), maxWait: numOr('#maxWait', 60, 1),
       maxPerLine: +$('#maxPerLine').value || 0, allowS: $('#allowS').checked,
       waitPenalty: +$('#waitPenalty').value, transportPenalty: +$('#transportPenalty').value,
       surplusPoints: +$('#surplusPoints').value, sevPoints: +$('#sevPoints').value || 0, outPenalty: $('#outPenalty').value === '' ? 30 : +$('#outPenalty').value,
-      rideBonus: $('#rideBonus').value === '' ? 30 : +$('#rideBonus').value, bonusAll: $('#bonusAll').checked, devPenalty: ($('#devPct').value === '' ? 2 : +$('#devPct').value) / 100,
-      transportLegPenalty: $('#transportLegPenalty').value === '' ? 8 : +$('#transportLegPenalty').value, boardPenalty: $('#boardPenalty').value === '' ? 2 : +$('#boardPenalty').value, pointMode: $('#pointMode').value, longFactor: $('#longFactor').value === '' ? 0.05 : +$('#longFactor').value, highThreshold: +$('#highThreshold').value || 7, highBonus: $('#highBonus').value === '' ? 20 : +$('#highBonus').value, oncePerBlock: $('#oncePerBlock').checked, maxTurn: +$('#maxTurn').value || 45, results: 5,
+      rideBonus: $('#rideBonus').value === '' ? 30 : +$('#rideBonus').value, bonusAll: $('#bonusAll').checked, devPenalty: ($('#devPct').value === '' ? 0.1 : +$('#devPct').value) / 100,
+      transportLegPenalty: $('#transportLegPenalty').value === '' ? 8 : +$('#transportLegPenalty').value, boardPenalty: $('#boardPenalty').value === '' ? 2 : +$('#boardPenalty').value, pointMode: $('#pointMode').value, longFactor: $('#longFactor').value === '' ? 0.1 : +$('#longFactor').value, highThreshold: +$('#highThreshold').value || 7, highBonus: $('#highBonus').value === '' ? 20 : +$('#highBonus').value, oncePerBlock: $('#oncePerBlock').checked, maxTurn: +$('#maxTurn').value || 46, results: 5,
     };
     if (opt.rideMax < opt.rideMin) { const x = opt.rideMax; opt.rideMax = opt.rideMin; opt.rideMin = x; }
     $('#results').innerHTML = '<div class="spinner">Berechne Touren …</div>';
