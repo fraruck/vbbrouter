@@ -341,6 +341,8 @@
             const st = t.stations[j];
             const mask = viaMask(st, l.mask);
             if (!feasible(st, ta, mask, false)) continue;
+            // Regio/SEV nur, wenn die Fahrt lang genug zum Kontrollieren ist (sonst gar nicht nutzen)
+            if (mode !== 'S' && opt.regioOnlyControl !== false && (dur < minR || (j - i - 1) < (minStops[ln] || 0))) continue;
             const blockSeen = blocks && l.ridden.has('b' + blocks.get(a.key));
             const control = !banned && !blockSeen && mode !== 'S' && dur >= minR && dur <= rideMax &&
               (j - i - 1) >= (minStops[ln] || 0) &&
