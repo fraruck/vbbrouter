@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const STORE = 'kontrolltour-v1';
 let hids = [], outside = [], stations = [], stationIdx = new Map(), lineInfo = [], meta = null;
 let state = load();
-const worker = new Worker('worker.js?v=13');
+const worker = new Worker('worker.js?v=14');
 
 function load() {
   try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; }
@@ -339,6 +339,8 @@ function renderResults(r, keep) {
       <div class="worktime">⏱ Arbeitszeit ${dur(t.end - t.start)} <span class="muted">(${fmt(t.start)}–${fmt(t.end)})</span></div>
       <div class="muted">${t.controlCount} Kontrollfahrten · ${t.controlMinutes} Min. kontrolliert · Ø ${Math.round(t.controlMinutes / Math.max(1, t.controlCount))} Min.</div>
       <div class="chips">${chips}</div>${legSummary(t)}</summary>${rows}
+      <div class="apply row"><button type="button" class="secondary" data-exportcopy="${n}">📋 Fahrten kopieren</button><button type="button" class="secondary" data-exportfile="${n}">💾 Als Datei</button></div>
+      <div class="apply" style="padding-top:0"><textarea data-exporttext="${n}" rows="6" hidden></textarea></div>
       <div class="apply"><button type="button" class="secondary" data-live="${n}">Live-Verspätungen laden</button><div class="muted" data-livestatus="${n}"></div></div>
       <div class="apply"><button type="button" class="secondary" data-apply="${n}">✓ Diese Tour gefahren: Bedarf abziehen</button></div></details>`;
   }).join('');
@@ -420,6 +422,8 @@ function undoApply() {
 $('#results').addEventListener('click', e => {
   const b = e.target.closest('[data-apply]'); if (b) applyTour(+b.dataset.apply);
   const lb = e.target.closest('[data-live]'); if (lb) loadLive(+lb.dataset.live);
+  const ec = e.target.closest('[data-exportcopy]'); if (ec) return exportCopy(+ec.dataset.exportcopy);
+  const ef = e.target.closest('[data-exportfile]'); if (ef) return exportFile(+ef.dataset.exportfile);
   const bb = e.target.closest('[data-block]');
   if (bb) {
     const [ti, li] = bb.dataset.block.split(',').map(Number); const l = shownTours[ti].legs[li];
@@ -487,6 +491,31 @@ async function loadLive(n) {
   if (b2) b2.textContent = fail && !ok ? 'Live-Daten gerade nicht erreichbar. Es gelten die Fahrplanzeiten.' : `Live-Stand ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} · aktualisiert automatisch`;
   clearInterval(liveTimer);
   liveTimer = setInterval(() => { if (document.visibilityState === 'visible' && liveTour === n) loadLive(n); }, 120000);
+}
+// ---------- Export (tab-getrennt: Von  Ab  Linie  An  Nach) ----------
+function shortName(n) {
+  let x = String(n);
+  x = x.replace(/\s*\(Berlin\)/g, '');
+  x = x.replace(/^(S\+U|S|U)\s+/, '');
+  x = x.replace(/,?\s*(Bahnhof|Bhf)\b/g, '');
+  x = x.replace(/\bHauptbahnhof\b/g, 'Hbf');
+  x = x.replace(/,\s*/g, ' ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+  return x;
+}
+function exportText(t) {
+  return t.legs.filter(l => !l.walk).map(l => [shortName(stations[l.from]), fmt(l.dep), l.lineName, fmt(l.arr), shortName(stations[l.to])].join('\t')).join('\n');
+}
+async function exportCopy(n) {
+  const txt = exportText(shownTours[n]);
+  try { await navigator.clipboard.writeText(txt); toast('Tour kopiert – z. B. in Excel oder eine Mail einfügen'); }
+  catch { const ta = document.querySelector(`[data-exporttext="${n}"]`); if (ta) { ta.hidden = false; ta.value = txt; ta.select(); } toast('Bitte markierten Text kopieren'); }
+}
+function exportFile(n) {
+  const t = shownTours[n];
+  const blob = new Blob(['\ufeff' + exportText(t) + '\n'], { type: 'text/tab-separated-values;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `Tour_${lastOpt.date}_${fmt(t.start).replace(':', '')}.tsv`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 function dur(m) { m = Math.max(0, Math.round(m)); return `${Math.floor(m / 60)} Std. ${String(m % 60).padStart(2, '0')} Min.`; }
 function legSummary(t) {
