@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const STORE = 'kontrolltour-v1';
 let hids = [], outside = [], stations = [], stationIdx = new Map(), lineInfo = [], meta = null;
 let state = load();
-const worker = new Worker('worker.js?v=8');
+const worker = new Worker('worker.js?v=7');
 
 function load() {
   try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; }
@@ -35,9 +35,8 @@ window.addEventListener('pageshow', () => {
   checkRules();
 });
 function checkRules() {
-  const t = +$('#target').value || 20, mn = $('#rideMin').value === '' ? 10 : +$('#rideMin').value, mx = +$('#rideMax').value || 40;
+  const t = +$('#target').value || 20, mn = +$('#rideMin').value || 10, mx = +$('#rideMax').value || 40;
   const msg = [];
-  if (mn < 8) msg.push(`„Kürzeste Kontrollfahrt“ steht auf ${mn} Min. Zu kurz zum Kontrollieren, die App rechnet mit mindestens 8 Min. Empfohlen: 10.`);
   if (mn > t) msg.push(`„Kürzeste Kontrollfahrt“ (${mn}) ist länger als die ideale Fahrzeit (${t}). Normal wären z. B. 10.`);
   if (mx < t) msg.push(`„Längste Kontrollfahrt“ (${mx}) ist kürzer als die ideale Fahrzeit (${t}).`);
   if (mn >= mx) msg.push('Kürzeste und längste Kontrollfahrt sind gleich oder vertauscht.');
@@ -239,7 +238,7 @@ $('#planBtn').onclick = () => {
     });
     const opt = {
       date: $('#date').value, start, end, startTime, endTime, vias, needs, wish, excluded, minRide, minStops,
-      target: numOr('#target', 20, 5), rideMin: Math.max(8, numOr('#rideMin', 10, 1)), rideMax: numOr('#rideMax', 40, 5),
+      target: numOr('#target', 20, 5), rideMin: numOr('#rideMin', 10, 1), rideMax: numOr('#rideMax', 40, 5),
       minTransfer: numOr('#minTransfer', 3, 0), maxWait: numOr('#maxWait', 20, 1),
       maxPerLine: +$('#maxPerLine').value || 0, allowS: $('#allowS').checked,
       waitPenalty: +$('#waitPenalty').value, transportPenalty: +$('#transportPenalty').value,
