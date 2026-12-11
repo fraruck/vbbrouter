@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const STORE = 'kontrolltour-v1';
 let hids = [], outside = [], stations = [], stationIdx = new Map(), lineInfo = [], meta = null;
 let state = load();
-const worker = new Worker('worker.js?v=11');
+const worker = new Worker('worker.js?v=12');
 
 function load() {
   try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; }
@@ -12,6 +12,7 @@ function save() { localStorage.setItem(STORE, JSON.stringify(state)); }
 state.lines = state.lines || {}; // name -> {need, wish, ex, min}
 state.form = state.form || {};
 state.vias = state.vias || [];
+state.blocked = state.blocked || []; // [{nr, line, info}]
 
 // ---------- Tabs ----------
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
@@ -48,6 +49,25 @@ $('#date').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
 
 checkRules();
 $('#resetRules').onclick = () => { state.form = {}; save(); location.reload(); };
+
+// ---------- Gesperrte Züge ----------
+const nrKey = x => String(x || '').trim().replace(/^0+/, '');
+function renderBlocked() {
+  $('#blockedCount').textContent = state.blocked.length;
+  $('#blockedList').innerHTML = state.blocked.length ? state.blocked.map((b, i) => `<div class="blk"><span><b>Zug ${esc(b.nr)}</b>${b.line ? ' · ' + esc(b.line) : ''}${b.info ? ' <small class="muted">' + esc(b.info) + '</small>' : ''}</span><button type="button" class="secondary" data-unblock="${i}">Entsperren</button></div>`).join('') : '<p class="muted">Keine Züge gesperrt.</p>';
+}
+function blockTrain(nr, line, info) {
+  nr = String(nr || '').trim(); if (!nr) return;
+  if (!state.blocked.some(b => nrKey(b.nr) === nrKey(nr))) state.blocked.push({ nr, line: line || '', info: info || '' });
+  save(); renderBlocked();
+}
+$('#blockedList').addEventListener('click', e => {
+  const b = e.target.closest('[data-unblock]'); if (!b) return;
+  const x = state.blocked.splice(+b.dataset.unblock, 1)[0]; save(); renderBlocked();
+  toast(`Zug ${x.nr} entsperrt. Touren neu berechnen, um ihn wieder einzuplanen.`);
+});
+$('#blockAdd').onclick = () => { blockTrain($('#blockNr').value); $('#blockNr').value = ''; };
+renderBlocked();
 
 // ---------- Punkte-Modus ----------
 const MODE_INFO = {
@@ -237,7 +257,7 @@ $('#planBtn').onclick = () => {
       return { station: st(v.name, `Zwischenhalt ${k + 1}`), pause: +v.pause || 0, latest };
     });
     const opt = {
-      date: $('#date').value, start, end, startTime, endTime, vias, needs, wish, excluded, minRide, minStops,
+      date: $('#date').value, start, end, startTime, endTime, vias, needs, wish, excluded, minRide, minStops, blockedTrains: state.blocked.map(b => b.nr),
       target: numOr('#target', 20, 5), rideMin: numOr('#rideMin', 10, 1), rideMax: numOr('#rideMax', 40, 5),
       minTransfer: numOr('#minTransfer', 3, 0), maxWait: numOr('#maxWait', 20, 1),
       maxPerLine: +$('#maxPerLine').value || 0, allowS: $('#allowS').checked,
@@ -257,12 +277,12 @@ $('#planBtn').onclick = () => {
 
 let lastNoNeeds = false, lastOpt = null, replanPrefix = [], replanInfo = '';
 // Neu planen, z. B. wenn ein Umstieg nicht geklappt hat: ab Bahnhof der verpassten Fahrt
-function replan(tourIdx, legIdx) {
+function replan(tourIdx, legIdx, notMissed) {
   const t = shownTours[tourIdx]; if (!t || !lastOpt) return;
   const leg = t.legs[legIdx];
   const prefix = t.legs.slice(0, legIdx);
   const now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  let time = leg.dep + 1;
+  let time = notMissed ? leg.dep - (lastOpt.minTransfer ?? 3) : leg.dep + 1;
   if (today === lastOpt.date) { const n = now.getHours() * 60 + now.getMinutes(); if (n > time && n < time + 600) time = n; }
   else if (lastOpt.date < today) { const n = now.getHours() * 60 + now.getMinutes() + 1440; if (n > time) time = n; }
   const counts = {}, doneKeys = [];
@@ -270,7 +290,7 @@ function replan(tourIdx, legIdx) {
   const visited = new Set(prefix.map(l => l.to));
   const opt = Object.assign({}, lastOpt, {
     start: leg.from, startTime: time, windowStart: lastOpt.windowStart ?? lastOpt.startTime,
-    initialCounts: counts, doneKeys, penalizeStartWait: true, vias: lastOpt.vias.filter(v => !visited.has(v.station)), startWait: 120,
+    initialCounts: counts, doneKeys, penalizeStartWait: true, blockedTrains: state.blocked.map(b => b.nr), vias: lastOpt.vias.filter(v => !visited.has(v.station)), startWait: 120,
   });
   replanPrefix = prefix;
   replanInfo = `Neu geplant ab ${stations[leg.from]} um ${fmt(time)}. Grau = schon gefahren.`;
@@ -309,7 +329,7 @@ function renderResults(r, keep) {
           <div class="route">${esc(stations[l.from])} → ${esc(stations[l.to])}${outside[l.to] ? ' <span class="out">außerhalb VBB</span>' : ''}${needBadge(l)}${liveBadge(l)}
           <small>${l.arr - l.dep} Min. · ${l.stops - 1} Zwischenhalte${l.mode === 'SEV' ? ' · SEV-Bus' : ''}${l.control ? '' : (l.sameBlock ? ' · Zug schon kontrolliert (gleicher Umlauf)' : ' · Verbindungsfahrt')}${l.short ? ' · Zug ' + esc(l.short) : ''} · Ri. ${esc(l.headsign || '')}</small></div>
           <div class="p ${p < 0 ? 'neg' : ''}">${p > 0 ? '+' : ''}${p}</div></div>`;
-        if (!l.done) rows += `<div class="missed"><button type="button" data-replan="${n},${li}">Verpasst? Ab hier neu planen</button></div>`;
+        if (!l.done) rows += `<div class="missed"><button type="button" data-replan="${n},${li}">Verpasst? Ab hier neu planen</button>${l.short ? ` · <button type="button" data-block="${n},${li}">Zug ${esc(l.short)} sperren</button>` : ''}</div>`;
       }
       prevArr = l.arr;
     });
@@ -399,6 +419,15 @@ function undoApply() {
 $('#results').addEventListener('click', e => {
   const b = e.target.closest('[data-apply]'); if (b) applyTour(+b.dataset.apply);
   const lb = e.target.closest('[data-live]'); if (lb) loadLive(+lb.dataset.live);
+  const bb = e.target.closest('[data-block]');
+  if (bb) {
+    const [ti, li] = bb.dataset.block.split(',').map(Number); const l = shownTours[ti].legs[li];
+    blockTrain(l.short, l.lineName, `${stations[l.from]} ${fmt(l.dep)} → ${stations[l.to]}`);
+    toast(`Zug ${l.short} gesperrt, rechne neu …`);
+    if (replanPrefix.length) { const idx = shownTours[ti].legs.findIndex(x => !x.done); replan(ti, idx >= 0 ? idx : li, true); }
+    else $('#planBtn').click();
+    return;
+  }
   const rb = e.target.closest('[data-replan]'); if (rb) { const [ti, li] = rb.dataset.replan.split(',').map(Number); replan(ti, li); }
 });
 let toastTimer;

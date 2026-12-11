@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <header>
@@ -55,6 +55,12 @@
       </div>
       <p class="muted" id="modeInfo"></p>
       <div id="vias"></div>
+      <details class="blocked" id="blockedBox">
+        <summary>Gesperrte Züge (<span id="blockedCount">0</span>)</summary>
+        <p class="muted">Diese Züge plant die App gar nicht mehr ein. Sperren geht auch direkt im Ergebnis über „Zug sperren“.</p>
+        <div id="blockedList"></div>
+        <div class="row"><input id="blockNr" placeholder="Zugnummer, z. B. 18354" inputmode="numeric"><button type="button" class="secondary" id="blockAdd">Sperren</button></div>
+      </details>
       <button class="secondary" id="addVia" type="button">+ Zwischenhalt / Pause</button>
     </div>
     <div id="formMsg" class="muted" role="alert"></div>
@@ -143,6 +149,6 @@
 
 <div id="suggest" class="suggest" hidden></div>
 <script src="vendor/qrcode.js"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

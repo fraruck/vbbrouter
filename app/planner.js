@@ -226,7 +226,9 @@
     const lineMode = i => net.lines[i][1];
     const excluded = new Set(opt.excluded || []);
     const lineOk = i => !excluded.has(lineName(i)) && (lineMode(i) !== 'S' || opt.allowS !== false);
-    const act = activeTrips(net, opt.date, Math.min(opt.windowStart ?? opt.startTime, opt.startTime) - 5, endTime + 5, lineOk);
+    const blockedNr = new Set((opt.blockedTrains || []).map(x => String(x).replace(/^0+/, '')));
+    const act = activeTrips(net, opt.date, Math.min(opt.windowStart ?? opt.startTime, opt.startTime) - 5, endTime + 5, lineOk)
+      .filter(a => !blockedNr.size || !blockedNr.has(String(a.t.short || '').replace(/^0+/, ''))); // gesperrte Züge
     if (!act.length) return { tours: [], info: 'Keine Fahrten an diesem Tag gefunden.' };
 
     const transfer = opt.minTransfer ?? 3;
